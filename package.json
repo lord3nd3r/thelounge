@@ -26,7 +26,8 @@
     "lint:stylelint": "stylelint --color \"client/**/*.css\"",
     "lint": "run-p --aggregate-output --continue-on-error lint:*",
     "start": "node index start",
-    "test": "run-p --aggregate-output --continue-on-error lint:* test:vitest",
+    "test": "run-p --aggregate-output --continue-on-error lint:* test:types test:vitest",
+    "test:types": "tsc --noEmit -p client/tsconfig.json && tsc --noEmit -p test/tsconfig.json",
     "test:vitest": "vitest run",
     "watch": "vite build --watch",
     "githooks-install": "git config core.hooksPath scripts/git-hooks"

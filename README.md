@@ -87,7 +87,7 @@ from `public/`, and the integration tests start a server on `127.0.0.1`.
 Before submitting any change, make sure to:
 
 - Read the [Contributing instructions](https://github.com/thelounge/thelounge/blob/master/.github/CONTRIBUTING.md#contributing)
-- Run `yarn test` to execute linters and the test suite
+- Run `yarn test` to execute linters, TypeScript checks, and the test suite
   - Run `yarn format:prettier` if linting fails
 - Run `yarn build:client` if you change or add anything in `client/js` or `client/components`
   - The built files will be output to `public/` by Vite

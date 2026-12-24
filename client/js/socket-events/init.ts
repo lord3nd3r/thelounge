@@ -175,7 +175,8 @@ async function handleQueryParams() {
 	if (params.has("uri")) {
 		// Set default connection settings from IRC protocol links
 		const uri = params.get("uri");
-		const queryParams = parseIrcUri(String(uri));
+		const parsed = parseIrcUri(String(uri));
+		const queryParams = parsed?.host ? {...parsed, tls: String(parsed.tls)} : {};
 		removeQueryParams();
 		await router.push({name: "Connect", query: queryParams});
 		return true;

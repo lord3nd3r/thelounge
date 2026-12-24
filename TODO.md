@@ -21,6 +21,12 @@
 - [x] Linux verification passed the production build, lint, all 444 tests in 48 files and the packaged CLI version check.
 - [x] Review changes and commit locally. Leave remote branches and release workflows untouched.
 
-## Follow-up observations
+## Phase 4 · Plugin startup and type checks
 
-The baseline and final runs both logged Vite warnings about extensionless dynamic imports in `server/client.ts` and `server/plugins/inputs/index.ts`. Check both development and compiled plugin loading before changing these paths. Only Linux was tested locally.
+- [x] Reproduce the startup race in ts-node and compiled JavaScript. The first lookup found zero commands, then 47 on the next event-loop turn.
+- [x] Register built-in commands synchronously and attach IRC listeners before connecting. Preserve registration order and leave third-party command registration unchanged.
+- [x] Cover command aliases, listener timing and offline command dispatch. Guard `/part` when no IRC client exists.
+- [x] Include client and test TypeScript checks in `yarn test`. Load Vite declarations and serialize the TLS flag for Vue Router.
+- [x] Verify all 47 commands are immediately available in development, compiled and locally packed builds. The production build and 447 tests across 49 files passed on Linux.
+
+The startup checks used a deferred connection without contacting a live IRC network. Windows and macOS remain unverified.
