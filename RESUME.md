@@ -9,7 +9,7 @@ Read this and `TODO.md`, then inspect `git status -sb` and `git diff`. Preserve 
 - Customization feature batch is locally committed as `73ddc9ca`.
 - Search-result navigation is locally committed as `2e17bc7d`.
 - Alias/context menu integration tests and the 32 KiB server-side customization-setting bound are locally committed as `29b77259`.
-- Current verification and handoff updates are uncommitted; preserve them and commit locally after review.
+- Current dependency-hardening changes are uncommitted in `package.json`, `yarn.lock`, and `server/plugins/uploader.ts`; preserve and commit locally after review.
 - The original project brief was not found; locate it if available and check acceptance criteria against it.
 
 ## Implemented search navigation
@@ -34,10 +34,21 @@ Relevant files:
 - Full `corepack yarn@1.22.22 test`: 476 passed in 57 files, including lint, types, style, and formatting. It required local loopback socket access.
 - Production build passed.
 
+## Dependency-hardening checkpoint
+
+- Updated direct production dependencies: `@fastify/busboy` 3.2.1, `cheerio` 1.2.0, `express` 4.21.2, `node-forge` 1.4.1, and `socket.io` 4.8.3.
+- Added Yarn resolutions for patched transitive dependencies including `proxy-addr` 2.0.8 (the prior critical finding), Express parser/path matching, Socket.IO parser/WebSocket, IRC SOCKS IP parsing, and cache/HTML parser dependencies.
+- Updated `server/plugins/uploader.ts` to type its Busboy instance with `BusboyInstance` and avoid returning the stream pipe's unsafe `any` result.
+- Post-update audit summary: 253 production dependencies; 0 high, 0 critical, 3 low, and 22 moderate advisories remain. Treat the remaining advisories as follow-up work, not as a clean audit.
+- Post-update type checks, full lint, production build, and focused suites passed. Focused suite: 33 tests in 6 files.
+- The broader post-update run excluding the two external-fetch files passed: 444 tests in 55 files.
+- Full Vitest cannot finish cleanly in this environment because two tests fetch external URLs and time out: `test/plugins/storage.ts` thumbnail fetch and `test/plugins/link.ts` basic URL metadata fetch. The rest of the verbose run passed; rerun those tests with outbound network access.
+
 ## Next exact steps
 
-1. Commit the current handoff updates locally after reviewing them.
-2. Continue from `TODO.md`: browser menu ergonomics, live WHOIS verification with authorized accounts, remaining security review, and cross-platform checks.
+1. Review and commit `package.json`, `yarn.lock`, and `server/plugins/uploader.ts` locally.
+2. Rerun the two external-fetch tests in a network-enabled test environment.
+3. Continue from `TODO.md`: resolve or triage the 3 low and 22 moderate dependency advisories, complete authentication/session/upload/customization security review, verify browser menu ergonomics, perform live WHOIS verification with authorized accounts, and complete cross-platform checks.
 
 ## Previous customization details
 
