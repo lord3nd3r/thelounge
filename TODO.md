@@ -1,63 +1,57 @@
-# Local development
+# Local development status
 
-## Phase 1 · Repository audit and baseline
+## Current batch
 
-- [x] Branch from clean master at `70db8bcb` on `dev/local-development`.
-- [x] Install with Node 24.19.0 and Yarn 1.22.22 using the frozen lockfile.
-- [x] Build the Vue client with Vite and compile the TypeScript server and shared modules.
-- [x] Pack locally and check that the extracted CLI reports `v4.6.0-pre.2`.
-- [x] Lint passed. Vitest passed 333 tests in 38 files with loopback access.
+Implemented in the current batch:
 
-## Phase 2 · Restore client coverage
+- Added a declarative customization layer with synchronized settings for custom aliases, context variables, and user/channel context-menu entries.
+- Added a General Settings editor for the JSON configuration.
+- Custom menu commands use the normal IRC input handler. Alias templates support `$*`, `$1`… and `{{name}}` placeholders. Built-ins and package commands retain precedence.
+- Added bounds and newline rejection for custom templates; malformed configuration is ignored. No JavaScript evaluation or script execution API was added.
+- Added three tests for JSON parsing and context-template expansion.
+- Existing completed work and local commits are retained (see RESUME.md).
+- Committed locally as `426c2e3c` (`feat: add declarative user customizations`).
 
-- [x] Include nine omitted helper suites under `test/client/js/helpers`. The existing Vitest patterns only discover client files with test suffixes.
-- [x] Fix malformed IRC ports supplying blank fields to the Connect route in `client/js/socket-events/init.ts`. Two excluded tests reproduce this.
-- [x] Fix the invalid JSON fallback in `client/js/socket.ts` that prevents the message suite from loading without server-provided transports.
-- [x] Update Vue DOM assertions and preserve plain text for text-default symbols and explicit text variants.
+## Verification
 
-## Phase 3 · Verify locally
+- Customization unit tests: **3 passed**.
+- Client and test TypeScript checks: **passed**.
+- ESLint on the changed implementation and test files: **passed**.
+- Prettier on changed implementation and test files: **passed**.
+- `git diff --check`: **passed**.
+- Full Vitest suite was attempted but could not complete: loopback IRC and web-server integration cases fail in this environment with `listen EPERM`; other suites showed skips while the run stalled. Do not count this as a passing full suite. Run again in a local environment that permits loopback sockets.
+- Build, browser acceptance, native Windows/macOS checks were not run in this batch.
 
-- [x] Correct the README build instructions and document test prerequisites.
-- [x] Linux verification passed the production build, lint, all 444 tests in 48 files and the packaged CLI version check.
-- [x] Review changes and commit locally. Leave remote branches and release workflows untouched.
+## Remaining requirements and bugs
 
-## Phase 4 · Plugin startup and type checks
+1. **Find the original project brief.** No brief or phase plan was found in the checkout or conversation. The user's explicit priorities are captured below, but acceptance criteria may be incomplete.
+2. **Search-result navigation remains unimplemented.** `client/components/Windows/SearchResults.vue` has a `jump` TODO. Search IDs are generated for search results and do not identify live channel message IDs, so this needs a storage-backed jump-to-history API or another verified design.
+3. **IRC operator WHOIS/IP fix needs live verification.** Simulated IRC 338/378 and Vue IPv4/IPv6 rendering coverage pass; verify with authorized operator and ordinary-user accounts on the intended daemon. Server policy may hide addresses.
+4. **Security review remains incomplete.** Review dependencies, authentication/session handling, upload and preview paths, custom settings persistence/sync, and the ipinfo.io WHOIS link. Current customization avoids executable code and caps template sizes, but has not had a complete security review.
+5. **Browser visual/acceptance checks remain outstanding.** Exercise settings persistence/sync, malformed JSON, menus, aliases, and reconnect behavior in a browser.
+6. **Cross-platform checks remain outstanding:** Windows and macOS.
+7. **Full test/build verification remains outstanding** in an environment that supports loopback integration tests.
 
-- [x] Reproduce the startup race in ts-node and compiled JavaScript. The first lookup found zero commands, then 47 on the next event-loop turn.
-- [x] Register built-in commands synchronously and attach IRC listeners before connecting. Preserve registration order and leave third-party command registration unchanged.
-- [x] Cover command aliases, listener timing and offline command dispatch. Guard `/part` when no IRC client exists.
-- [x] Include client and test TypeScript checks in `yarn test`. Load Vite declarations and serialize the TLS flag for Vue Router.
-- [x] Verify all 47 commands are immediately available in development, compiled and locally packed builds. The production build and 447 tests across 49 files passed on Linux.
+## Prioritized next steps
 
-## Phase 5 · IRC connection lifecycle
+1. Locate the original brief and derive acceptance criteria; update this list.
+2. Finish feature acceptance: validate aliases (built-in conflicts, chained aliases, argument quoting), context-variable syntax/scope, menu editing ergonomics, and settings sync behavior. Add focused integration tests for actual command dispatch and menu actions.
+3. Decide whether a general scripting API is needed. Current architecture deliberately uses data-only templates. If executable scripting is required by the brief, specify a sandbox, permission model, lifecycle, compatibility, and error handling before implementation.
+4. Design and implement search-result navigation backed by stored message time/msgid and channel history retrieval.
+5. Run full suite and production build in a loopback-capable environment; then browser and OS checks.
+6. Perform the remaining security review and live WHOIS verification.
 
-- [x] Exercise registration, channel joins, two-way messages, disconnect and reconnect over TCP using a temporary IRC fixture bound to `127.0.0.1`.
-- [x] Reproduce a stale startup command after a quick reconnect. Cancel delayed commands and joins on socket close and verify only the new session's work runs.
-- [x] Repeat the loopback test against the compiled JavaScript from the local package and verify the packaged CLI version.
-- [x] Run the production build and 449 tests in 51 files on Linux.
+## Architecture and key locations
 
-## Phase 6 · TLS verification
+- Context-menu generators: `client/js/helpers/contextMenu.ts`; display and open handlers: `client/components/ContextMenu.vue`.
+- Context-menu settings and template controls: `client/js/settings.ts`, `client/components/Settings/General.vue`; generic setting persistence is handled in `client/components/Windows/Settings.vue` and `server/server.ts`.
+- Input dispatch and alias expansion: `server/client.ts`; bounded parser/template helpers: `server/plugins/inputs/customization.ts`.
+- Existing built-in command registry: `server/plugins/inputs/index.ts`; package commands remain separate and retain precedence.
+- Search TODO and view: `client/components/Windows/SearchResults.vue`; persistent search implementation: `server/plugins/messageStorage/sqlite.ts`; socket response: `server/server.ts` and `client/js/socket-events/search.ts`.
+- WHOIS rendering: `client/components/MessageTypes/whois.vue`; simulated coverage: `test/client/js/whoisTest.ts`.
 
-- [x] Honor `defaults.rejectUnauthorized` for new networks created with `/connect` or `/server`. Leave the form and saved network settings unchanged.
-- [x] Test both configured values and verify that the default rejects an untrusted loopback certificate before registration.
-- [x] Exercise registration, messaging and reconnect with an ephemeral trusted certificate. Restore the test worker's trust settings after the test.
-- [x] Verify the production build, lint, type checks and 453 tests across 51 files on Linux with Node 24.19.0. All three IRC lifecycle tests also passed against the extracted local package.
+## Constraints
 
-The trusted certificate test requires Node's `tls.setDefaultCACertificates` and skips when unavailable. Public IRC networks, native Windows and macOS remain unverified.
-
-## Phase 7 · Multiline messages and replies
-
-- [x] Route ordinary and slash-escaped pastes through the message handler on all networks. A later line starting with `/me` stays literal even without multiline support.
-- [x] Preserve command sequences when the first line starts with a command. Handle CRLF and blank lines without changing the caller's input object.
-- [x] Match local reply indicators to the tags sent for messages, actions and notices.
-- [x] Check the IRC frames over loopback TCP and TLS before and after negotiating multiline support. Verify a reply exceeding the line limit falls back to separately tagged messages.
-- [x] Pass the production build, lint, type checks and 458 tests across 52 files on Linux. Repeat all three lifecycle tests against the extracted package.
-
-## Phase 8 · History, search and WHOIS verification
-
-- [x] Verify multiline text, message IDs and reply context survive SQLite reload and search.
-- [x] Check for an extra matching row before offering older search results. Compare full local dates for search markers.
-- [x] Verify the inherited WHOIS IP display with simulated server replies. The compiled server handled 338, 378 and omitted IPs. Vue tests cover IPv4, IPv6 and an actual host without an IP.
-- [ ] Verify operator and ordinary-user WHOIS on the intended IRC daemon with authorized test accounts.
-- [ ] Test the interface in a browser and on native Windows and macOS.
-- [ ] Implement jumping from a search result to its original conversation position.
+- Keep all changes and commits local. Do not push, publish, or deploy.
+- Preserve the existing branch and commits. Current batch is committed locally as `426c2e3c`.
+- Never evaluate user-provided JavaScript in the customization feature without a separately defined and reviewed security model.

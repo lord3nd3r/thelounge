@@ -151,6 +151,19 @@ const defaultConfig = {
 	searchEnabled: {
 		default: false,
 	},
+	// JSON configuration for the safe, declarative command customization layer.
+	customAliases: {
+		default: "{}",
+		sync: "always",
+	},
+	contextVariables: {
+		default: "{}",
+		sync: "always",
+	},
+	customContextMenus: {
+		default: "[]",
+		sync: "always",
+	},
 };
 
 export const config = normalizeConfig(defaultConfig);

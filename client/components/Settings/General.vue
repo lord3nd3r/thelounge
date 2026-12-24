@@ -66,6 +66,52 @@
 			</select>
 		</SettingCard>
 
+		<SettingCard title="Command customization">
+			<p v-pre class="setting-card-intro">
+				Configure JSON objects for aliases and context values. Alias values are command
+				templates; use $* or $1, $2 for arguments. Templates support {{ nick }},
+				{{ channel }}, {{ network }}, {{ args }}, and {{ arg1 }} context values.
+			</p>
+			<label for="customAliases" class="setting-row-label"
+				>Custom aliases (JSON object)</label
+			>
+			<textarea
+				id="customAliases"
+				name="customAliases"
+				class="input"
+				rows="5"
+				:value="store.state.settings.customAliases"
+				spellcheck="false"
+			/>
+			<label for="contextVariables" class="setting-row-label"
+				>Context variables (JSON object)</label
+			>
+			<textarea
+				id="contextVariables"
+				name="contextVariables"
+				class="input"
+				rows="5"
+				:value="store.state.settings.contextVariables"
+				spellcheck="false"
+			/>
+			<label for="customContextMenus" class="setting-row-label"
+				>Custom context menu entries (JSON array)</label
+			>
+			<textarea
+				id="customContextMenus"
+				name="customContextMenus"
+				class="input"
+				rows="6"
+				:value="store.state.settings.customContextMenus"
+				spellcheck="false"
+			/>
+			<p v-pre class="setting-card-intro">
+				Menu entry example: [{"scope":"user","label":"Greet","command":"msg {{ nick }}
+				Hello"}] Scope may be "user" or "channel". Only command text is sent through the
+				normal IRC input handler.
+			</p>
+		</SettingCard>
+
 		<!-- Away message -->
 		<SettingCard v-if="!store.state.serverConfiguration?.public" title="Away message">
 			<div>

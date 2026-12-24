@@ -25,6 +25,7 @@ import {SharedChan, ChanType} from "../shared/types/chan";
 import {SharedNetwork} from "../shared/types/network";
 import {ClientToServerEvents, ServerToClientEvents} from "../shared/types/socket-events";
 import events from "./plugins/irc-events";
+import {expandAlias, expandContextVariables, parseJsonObject} from "./plugins/inputs/customization";
 
 type ClientPushSubscription = {
 	endpoint: string;
@@ -435,7 +436,7 @@ class Client {
 		}
 	}
 
-	inputLine(data) {
+	inputLine(data, aliasDepth = 0) {
 		const client = this;
 		const target = client.find(data.target);
 
@@ -469,6 +470,36 @@ class Client {
 
 		const args = text.split(" ");
 		const cmd = args?.shift()?.toLowerCase() || "";
+
+		// User aliases expand to ordinary input lines. Built-ins and installed
+		// package commands always keep precedence over aliases.
+		const aliases = parseJsonObject(client.config.clientSettings.customAliases);
+
+		if (
+			aliasDepth < 8 &&
+			!inputs.userInputs.has(cmd) &&
+			!inputs.pluginCommands.has(cmd) &&
+			typeof aliases[cmd] === "string" &&
+			(aliases[cmd] as string).length <= 512 &&
+			!/[\r\n]/.test(aliases[cmd] as string)
+		) {
+			const variables = parseJsonObject(client.config.clientSettings.contextVariables);
+			const context = expandContextVariables(variables, {
+				nick: target.network.nick,
+				channel: target.chan.name,
+				network: target.network.name,
+				args: args.join(" "),
+				target: target.chan.name,
+				...Object.fromEntries(args.map((arg, index) => [`arg${index + 1}`, arg])),
+			});
+			const expanded = expandAlias(aliases[cmd] as string, args, context);
+
+			if (expanded.trim() && expanded.length <= 2048 && !/[\r\n]/.test(expanded)) {
+				this.inputLine({...data, text: `/${expanded}`}, aliasDepth + 1);
+			}
+
+			return;
+		}
 
 		const irc = target.network.irc;
 		const connected = irc?.connected;

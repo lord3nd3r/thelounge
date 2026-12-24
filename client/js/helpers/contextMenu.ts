@@ -29,7 +29,79 @@ export type ContextMenuItem =
 	| ContextMenuItemWithLink
 	| ContextMenuDividerItem;
 
+function appendCustomItems(
+	items: ContextMenuItem[],
+	store: TypedStore,
+	scope: "channel" | "user",
+	values: Record<string, string>
+) {
+	try {
+		const entries = JSON.parse(store.state.settings.customContextMenus || "[]");
+
+		if (!Array.isArray(entries)) {
+			return;
+		}
+
+		const vars: Record<string, string> = {...values};
+		const builtins = {...values};
+		const custom = JSON.parse(store.state.settings.contextVariables || "{}");
+
+		if (custom && typeof custom === "object" && !Array.isArray(custom)) {
+			for (const [key, value] of Object.entries(custom)) {
+				if (/^[a-zA-Z][\w-]{0,31}$/.test(key) && typeof value === "string") {
+					vars[key] = value.replace(
+						/\{\{([a-zA-Z][\w-]*)\}\}/g,
+						(match, name) => builtins[name] ?? match
+					);
+				}
+			}
+		}
+
+		for (const entry of entries.slice(0, 50)) {
+			if (
+				!entry ||
+				entry.scope !== scope ||
+				typeof entry.label !== "string" ||
+				typeof entry.command !== "string" ||
+				entry.label.length > 80 ||
+				entry.command.length > 512 ||
+				/[\r\n]/.test(entry.command)
+			) {
+				continue;
+			}
+
+			const command = entry.command.replace(
+				/\{\{([a-zA-Z][\w-]*)\}\}/g,
+				(match, name) => vars[name] ?? match
+			);
+
+			if (command.length > 2048 || /[\r\n]/.test(command)) {
+				continue;
+			}
+
+			items.push({
+				label: entry.label,
+				type: "item",
+				class: "custom-command",
+				action() {
+					const active = store.state.activeChannel;
+
+					if (active) {
+						socket.emit("input", {
+							target: active.channel.id,
+							text: command.startsWith("/") ? command : `/${command}`,
+						});
+					}
+				},
+			});
+		}
+	} catch {
+		// Ignore invalid customization data so the built-in menu remains available.
+	}
+}
+
 export function generateChannelContextMenu(
+	store: TypedStore,
 	channel: ClientChan,
 	network: ClientNetwork
 ): ContextMenuItem[] {
@@ -236,6 +308,12 @@ export function generateChannelContextMenu(
 		},
 	});
 
+	appendCustomItems(items, store, "channel", {
+		channel: channel.name,
+		network: network.name,
+		nick: network.nick,
+		target: channel.name,
+	});
 	return items;
 }
 
@@ -356,6 +434,12 @@ export function generateUserContextMenu(
 
 	// Bail because we're in a query or we don't have a special mode.
 	if (!currentChannelUser.modes || currentChannelUser.modes.length < 1) {
+		appendCustomItems(items, store, "user", {
+			channel: channel.name,
+			network: network.name,
+			nick: user.nick,
+			target: user.nick,
+		});
 		return items;
 	}
 
@@ -465,5 +549,11 @@ export function generateUserContextMenu(
 		}
 	}
 
+	appendCustomItems(items, store, "user", {
+		channel: channel.name,
+		network: network.name,
+		nick: user.nick,
+		target: user.nick,
+	});
 	return items;
 }
