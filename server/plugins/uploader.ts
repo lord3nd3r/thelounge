@@ -34,10 +34,26 @@ const inlineContentDispositionTypes = {
 };
 
 const uploadTokens = new Map();
+const socketUploadTokens = new WeakMap<Socket, string>();
+
+function invalidateUploadToken(token: string) {
+	const timeout = uploadTokens.get(token);
+
+	if (timeout) {
+		clearTimeout(timeout);
+		uploadTokens.delete(token);
+	}
+}
 
 class Uploader {
 	constructor(socket: Socket) {
 		socket.on("upload:auth", () => {
+			const previousToken = socketUploadTokens.get(socket);
+
+			if (previousToken) {
+				invalidateUploadToken(previousToken);
+			}
+
 			const token = crypto.randomUUID();
 
 			socket.emit("upload:auth", token);
@@ -46,6 +62,7 @@ class Uploader {
 			const timeout = Uploader.createTokenTimeout(token);
 
 			uploadTokens.set(token, timeout);
+			socketUploadTokens.set(socket, token);
 		});
 
 		socket.on("upload:ping", (token) => {
@@ -62,6 +79,15 @@ class Uploader {
 			clearTimeout(timeout);
 			timeout = Uploader.createTokenTimeout(token);
 			uploadTokens.set(token, timeout);
+		});
+
+		socket.on("disconnect", () => {
+			const token = socketUploadTokens.get(socket);
+
+			if (token) {
+				invalidateUploadToken(token);
+				socketUploadTokens.delete(socket);
+			}
 		});
 	}
 
@@ -167,9 +193,14 @@ class Uploader {
 		};
 
 		// if the authentication token is incorrect, bail out
-		if (uploadTokens.delete(req.params.token) !== true) {
+		const uploadTimeout = uploadTokens.get(req.params.token);
+
+		if (!uploadTimeout) {
 			return abortWithError(Error("Invalid upload token"));
 		}
+
+		clearTimeout(uploadTimeout);
+		uploadTokens.delete(req.params.token);
 
 		// if the request does not contain any body data, bail out
 		if (req.headers["content-length"] && parseInt(req.headers["content-length"]) < 1) {

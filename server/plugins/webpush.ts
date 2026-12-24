@@ -5,17 +5,11 @@ import path from "path";
 import Config from "../config";
 import Client from "../client";
 import * as os from "os";
+import {loadEsm} from "load-esm";
 
 import type {PushSubscription, VapidDetails} from "web-push-neo";
 
 type WebPushNeo = typeof import("web-push-neo");
-
-// Prevent TypeScript from transforming import() into require() for ESM-only packages. Super ugly.
-/* eslint-disable @typescript-eslint/no-implied-eval, no-use-before-define */
-const importEsm = new Function("specifier", "return import(specifier)") as <T>(
-	specifier: string
-) => Promise<T>;
-/* eslint-enable @typescript-eslint/no-implied-eval, no-use-before-define */
 
 class WebPush {
 	vapidKeys?: {
@@ -27,8 +21,7 @@ class WebPush {
 
 	private async loadWebPush(): Promise<WebPushNeo> {
 		if (!this.webPushModule) {
-			// TODO: use a static import once thelounge migrates to ESM
-			this.webPushModule = await importEsm<WebPushNeo>("web-push-neo");
+			this.webPushModule = await loadEsm<WebPushNeo>("web-push-neo");
 		}
 
 		return this.webPushModule;

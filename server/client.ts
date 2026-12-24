@@ -26,6 +26,7 @@ import {SharedNetwork} from "../shared/types/network";
 import {ClientToServerEvents, ServerToClientEvents} from "../shared/types/socket-events";
 import events from "./plugins/irc-events";
 import {expandAlias, expandContextVariables, parseJsonObject} from "./plugins/inputs/customization";
+import {normalizePushSubscription} from "./plugins/webpushSubscription";
 
 type ClientPushSubscription = {
 	endpoint: string;
@@ -889,26 +890,12 @@ class Client {
 
 	// TODO: type session to this.attachedClients
 	registerPushSubscription(session: any, subscription: PushSubscriptionJSON, noSave = false) {
-		if (
-			!_.isPlainObject(subscription) ||
-			typeof subscription.endpoint !== "string" ||
-			!/^https?:\/\//.test(subscription.endpoint) ||
-			!_.isPlainObject(subscription.keys) ||
-			!subscription.keys || // TS compiler doesn't understand isPlainObject
-			typeof subscription.keys.p256dh !== "string" ||
-			typeof subscription.keys.auth !== "string"
-		) {
+		const data = normalizePushSubscription(subscription);
+
+		if (!data) {
 			session.pushSubscription = null;
 			return;
 		}
-
-		const data = {
-			endpoint: subscription.endpoint,
-			keys: {
-				p256dh: subscription.keys.p256dh,
-				auth: subscription.keys.auth,
-			},
-		};
 
 		session.pushSubscription = data;
 
