@@ -52,3 +52,12 @@ The trusted certificate test requires Node's `tls.setDefaultCACertificates` and 
 - [x] Match local reply indicators to the tags sent for messages, actions and notices.
 - [x] Check the IRC frames over loopback TCP and TLS before and after negotiating multiline support. Verify a reply exceeding the line limit falls back to separately tagged messages.
 - [x] Pass the production build, lint, type checks and 458 tests across 52 files on Linux. Repeat all three lifecycle tests against the extracted package.
+
+## Phase 8 · History, search and WHOIS verification
+
+- [x] Verify multiline text, message IDs and reply context survive SQLite reload and search.
+- [x] Check for an extra matching row before offering older search results. Compare full local dates for search markers.
+- [x] Verify the inherited WHOIS IP display with simulated server replies. The compiled server handled 338, 378 and omitted IPs. Vue tests cover IPv4, IPv6 and an actual host without an IP.
+- [ ] Verify operator and ordinary-user WHOIS on the intended IRC daemon with authorized test accounts.
+- [ ] Test the interface in a browser and on native Windows and macOS.
+- [ ] Implement jumping from a search result to its original conversation position.
