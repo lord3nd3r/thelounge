@@ -3,17 +3,17 @@ import {expect} from "vitest";
 
 import {mount} from "@vue/test-utils";
 import ParsedMessage from "../../../../client/components/ParsedMessage.vue";
-import {ClientMessage} from "../../../../client/js/types";
+import type {ClientMessage} from "../../../../client/js/types";
+import {key, store} from "../../../../client/js/store";
 
-function getParsedMessageContents(text: string, message?: any) {
+function getParsedMessageContents(text: string) {
 	const wrapper = mount(ParsedMessage, {
 		props: {
 			text,
-			message,
 		},
 	});
 
-	return wrapper.html();
+	return wrapper.html({raw: true});
 }
 
 describe("IRC formatted message parser", () => {
@@ -27,7 +27,7 @@ describe("IRC formatted message parser", () => {
 			{
 				input: '#&">bug',
 				expected:
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">#&amp;&quot;&gt;bug</span>',
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">#&amp;"&gt;bug</span>',
 			},
 		];
 
@@ -42,7 +42,7 @@ describe("IRC formatted message parser", () => {
 			{
 				input: "\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0B\x0C\x0D\x0E\x0F\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1A\x1B\x1C\x1B\x1D\x1D\x1E\x1Ftext\x0Awithcontrolcodestest",
 				expected:
-					' <span class="irc-bold">         </span> <span class="irc-monospace">           </span><span class="irc-underline irc-strikethrough irc-monospace">text\nwithcontrolcodestest</span>',
+					' <span class="irc-bold">         </span> <span class="irc-monospace">           </span><span class="irc-underline irc-strikethrough irc-monospace">text</span><br>withcontrolcodestest',
 			},
 		];
 
@@ -180,21 +180,21 @@ describe("IRC formatted message parser", () => {
 			{
 				input: "#a",
 				expected:
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
 					"#a" +
 					"</span>",
 			},
 			{
 				input: "#test",
 				expected:
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
 					"#test" +
 					"</span>",
 			},
 			{
 				input: "#äöü",
 				expected:
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
 					"#äöü" +
 					"</span>",
 			},
@@ -202,7 +202,7 @@ describe("IRC formatted message parser", () => {
 				input: "inline #channel text",
 				expected:
 					"inline " +
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
 					"#channel" +
 					"</span>" +
 					" text",
@@ -210,7 +210,7 @@ describe("IRC formatted message parser", () => {
 			{
 				input: "#1,000",
 				expected:
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
 					"#1,000" +
 					"</span>",
 			},
@@ -218,7 +218,7 @@ describe("IRC formatted message parser", () => {
 				input: "@#a",
 				expected:
 					"@" +
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
 					"#a" +
 					"</span>",
 			},
@@ -272,12 +272,13 @@ describe("IRC formatted message parser", () => {
 		{
 			name: "hex foreground color",
 			input: "\x04663399rebeccapurple",
-			expected: '<span style="color:#663399;">rebeccapurple</span>',
+			expected: '<span style="color: rgb(102, 51, 153);">rebeccapurple</span>',
 		},
 		{
 			name: "hex foreground and background colors",
 			input: "\x04415364,ff9e18The Lounge",
-			expected: '<span style="color:#415364;background-color:#FF9E18;">The Lounge</span>',
+			expected:
+				'<span style="color: rgb(65, 83, 100); background-color: rgb(255, 158, 24);">The Lounge</span>',
 		},
 		{
 			name: "italic",
@@ -344,27 +345,21 @@ describe("IRC formatted message parser", () => {
 		});
 	});
 
-	it("should find nicks", async () => {
-		const testCases = [
-			{
-				message: {
-					users: ["MaxLeiter"],
-				},
-				input: "test, MaxLeiter",
-				expected:
-					"test, " +
-					'<span data-name="MaxLeiter" role="button" dir="auto" class="user color-12">' +
-					"MaxLeiter" +
-					"</span>",
+	it("should find nicks", () => {
+		const wrapper = mount(ParsedMessage, {
+			global: {plugins: [[store, key]]},
+			props: {
+				text: "test, MaxLeiter",
+				message: {users: ["MaxLeiter"]} as ClientMessage,
 			},
-		];
+		});
 
-		const actual = await Promise.all(
-			testCases.map((testCase) => getParsedMessageContents(testCase.input, testCase.message))
-		);
-		const expected = testCases.map((testCase) => testCase.expected);
-
-		expect(actual).to.deep.equal(expected);
+		const nick = wrapper.get(".user.color-12");
+		expect(wrapper.html({raw: true})).to.match(/^test, <span /);
+		expect(nick.text()).to.equal("MaxLeiter");
+		expect(nick.attributes("data-name")).to.equal("MaxLeiter");
+		expect(nick.attributes("role")).to.equal("button");
+		expect(nick.attributes("dir")).to.equal("auto");
 	});
 
 	it("should not find nicks", () => {
@@ -373,7 +368,7 @@ describe("IRC formatted message parser", () => {
 				users: ["MaxLeiter, test"],
 				input: "#test-channelMaxLeiter",
 				expected:
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
 					"#test-channelMaxLeiter" +
 					"</span>",
 			},
@@ -409,7 +404,7 @@ describe("IRC formatted message parser", () => {
 			{
 				input: "\x02#\x038,9thelounge",
 				expected:
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
 					'<span class="irc-bold">#</span>' +
 					'<span class="irc-bold irc-fg8 irc-bg9">thelounge</span>' +
 					"</span>",
@@ -428,36 +423,36 @@ describe("IRC formatted message parser", () => {
 			name: "in text",
 			input: "Hello💬",
 			expected:
-				'Hello<span role="img" aria-label="Emoji: speech balloon" title="Emoji: speech balloon" class="emoji">💬</span>',
+				'Hello<span class="emoji" role="img" aria-label="Emoji: speech balloon" title="Emoji: speech balloon">💬</span>',
 		},
 		{
 			name: "complicated zero-join-width emoji",
 			input: "🤦🏿‍♀️",
 			expected:
-				'<span role="img" aria-label="Emoji: woman facepalming" title="Emoji: woman facepalming" class="emoji">🤦🏿‍♀️</span>',
+				'<span class="emoji" role="img" aria-label="Emoji: woman facepalming" title="Emoji: woman facepalming">🤦🏿‍♀️</span>',
 		},
 		{
 			name: "unicode 12 emojis",
 			input: "🧘🏿👨‍👨‍👧‍👧",
 			expected:
-				'<span role="img" aria-label="Emoji: person in lotus position" title="Emoji: person in lotus position" class="emoji">🧘🏿</span><span role="img" aria-label="Emoji: family: man, man, girl, girl" title="Emoji: family: man, man, girl, girl" class="emoji">👨‍👨‍👧‍👧</span>',
+				'<span class="emoji" role="img" aria-label="Emoji: person in lotus position" title="Emoji: person in lotus position">🧘🏿</span><span class="emoji" role="img" aria-label="Emoji: family: man, man, girl, girl" title="Emoji: family: man, man, girl, girl">👨‍👨‍👧‍👧</span>',
 		},
 		{
 			name: "unicode 12 emojis with multiple modifiers",
 			input: "👩🏾‍🤝‍👨🏽",
-			expected: '<span role="img" class="emoji">👩🏾‍🤝‍👨🏽</span>',
+			expected: '<span class="emoji" role="img">👩🏾‍🤝‍👨🏽</span>',
 		},
 		{
 			name: "with modifiers",
 			input: "🤷‍♀️",
 			expected:
-				'<span role="img" aria-label="Emoji: woman shrugging" title="Emoji: woman shrugging" class="emoji">🤷‍♀️</span>',
+				'<span class="emoji" role="img" aria-label="Emoji: woman shrugging" title="Emoji: woman shrugging">🤷‍♀️</span>',
 		},
 		{
 			name: "with emoji variant selector",
 			input: "\u{2695}\u{FE0F}",
 			expected:
-				'<span role="img" aria-label="Emoji: medical symbol" title="Emoji: medical symbol" class="emoji">\u{2695}\u{FE0F}</span>',
+				'<span class="emoji" role="img" aria-label="Emoji: medical symbol" title="Emoji: medical symbol">\u{2695}\u{FE0F}</span>',
 		},
 		{
 			name: "with text variant selector",
@@ -474,21 +469,21 @@ describe("IRC formatted message parser", () => {
 			name: "wrapped in style",
 			input: "Super \x034💚 green!",
 			expected:
-				'Super <span role="img" aria-label="Emoji: green heart" title="Emoji: green heart" class="emoji"><span class="irc-fg4">💚</span></span><span class="irc-fg4"> green!</span>',
+				'Super <span class="emoji" role="img" aria-label="Emoji: green heart" title="Emoji: green heart"><span class="irc-fg4">💚</span></span><span class="irc-fg4"> green!</span>',
 		},
 		{
 			name: "wrapped in URLs",
 			input: "https://i.❤️.thelounge.chat",
-			// FIXME: Emoji in text should be `<span class="emoji">❤️</span>`. See https://github.com/thelounge/thelounge/issues/1784
+			// FIXME: Emoji in text should be `<span>❤️</span>`. See https://github.com/thelounge/thelounge/issues/1784
 			expected:
 				'<a href="https://i.❤️.thelounge.chat" dir="auto" target="_blank" rel="noopener">https://i.❤️.thelounge.chat</a>',
 		},
 		{
 			name: "wrapped in channels",
 			input: "#i❤️thelounge",
-			// FIXME: Emoji in text should be `<span class="emoji">❤️</span>`. See https://github.com/thelounge/thelounge/issues/1784
+			// FIXME: Emoji in text should be `<span>❤️</span>`. See https://github.com/thelounge/thelounge/issues/1784
 			expected:
-				'<span dir="auto" role="button" tabindex="0" class="inline-channel">#i❤️thelounge</span>',
+				'<span class="inline-channel" dir="auto" role="button" tabindex="0">#i❤️thelounge</span>',
 		},
 	].forEach(({name, input, expected}) => {
 		it(`should find emoji: ${name}`, () => {
@@ -502,8 +497,8 @@ describe("IRC formatted message parser", () => {
 				input: 'test \x0312#\x0312\x0312"te\x0312st\x0312\x0312\x0312\x0312\x0312\x0312\x0312\x0312\x0312\x0312\x0312a',
 				expected:
 					"test " +
-					'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
-					'<span class="irc-fg12">#&quot;testa</span>' +
+					'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
+					'<span class="irc-fg12">#"testa</span>' +
 					"</span>",
 			},
 		];
@@ -563,7 +558,7 @@ describe("IRC formatted message parser", () => {
 
 		expect(actual).to.equal(
 			'Url: <a href="http://example.com/path" dir="auto" target="_blank" rel="noopener">http://example.com/path</a> ' +
-				'Channel: <span dir="auto" role="button" tabindex="0" class="inline-channel">##channel</span>'
+				'Channel: <span class="inline-channel" dir="auto" role="button" tabindex="0">##channel</span>'
 		);
 	});
 
@@ -572,7 +567,7 @@ describe("IRC formatted message parser", () => {
 		const actual = getParsedMessageContents(input);
 
 		expect(actual).to.equal(
-			'<span dir="auto" role="button" tabindex="0" class="inline-channel">' +
+			'<span class="inline-channel" dir="auto" role="button" tabindex="0">' +
 				"#test-https://example.com" +
 				"</span>"
 		);

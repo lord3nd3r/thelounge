@@ -21,6 +21,7 @@ export default defineConfig({
 			"test/tests/**/*.ts",
 			"test/server.ts",
 			"test/client.ts",
+			"test/client/js/helpers/**/*.ts",
 			"test/commands/**/*.ts",
 			"test/models/**/*.ts",
 			"test/plugins/**/*.ts",
