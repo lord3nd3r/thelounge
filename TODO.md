@@ -11,14 +11,16 @@
 - The original brief search covered repository docs and nearby project docs; no brief was found.
 - Static security review notes: link prefetching is explicitly documented as an SSRF risk and defaults off; upload tokens are one-use with 60-second expiry and configured file-size limits; authenticated session lists expose derived session identifiers for revocation.
 - Production dependency hardening: updated Busboy, Cheerio, Express, node-forge, and Socket.IO; pinned patched transitive releases for `proxy-addr`, Express parser/path matching, Socket.IO parser/WebSocket, IRC SOCKS IP parsing, and cache/parser dependencies. `server/plugins/uploader.ts` now uses Busboy 3's exported instance type.
-- Local Yarn audit after the updates: 253 production dependencies, **0 high and 0 critical** advisories; 3 low and 22 moderate advisories remain for follow-up.
-- Local security update is pending commit. Review `package.json`, `yarn.lock`, and `server/plugins/uploader.ts` before committing.
+- A follow-up patch updated Busboy, node-forge, qs, semver, and the IRC SOCKS IP parser to additional patched releases.
+- Latest local Yarn audit: 250 production dependencies, **0 high, 0 critical, 0 low, and 7 moderate advisories**. Remaining findings affect `file-type` 16.x (the advisory fix is 21.x, requiring review of its ESM/API migration) and Cheerio's `css-what` 6.x tree (the advisory fix is 8.x, requiring a compatible selector stack update).
+- First dependency-hardening commit is `14cd40c3`. Follow-up dependency and lockfile changes are currently uncommitted; review them before the next local commit.
 
 ## Verification
 
 - Before dependency hardening, full `corepack yarn@1.22.22 test`: **476 tests passed in 57 files**.
 - After dependency hardening, `corepack yarn@1.22.22 test:types`, `corepack yarn@1.22.22 lint`, and `corepack yarn@1.22.22 build`: passed. Focused customization, settings sync, search, SQLite, and IRC lifecycle coverage: **33 tests passed in 6 files**.
 - After dependency hardening, all tests except the two external-fetch test files passed: **444 tests in 55 files**.
+- The same 444/55 test run, type checks, lint, and production build passed again after the follow-up dependency patches.
 - Full post-update Vitest was attempted. Two tests that fetch external URLs timed out because this environment cannot reach their external test endpoints: `test/plugins/storage.ts` (“should store the thumbnail”) and `test/plugins/link.ts` (“should be able to fetch basic information about URLs”). The other tests shown passed. Run those two in an environment with network access; do not treat this as a passing full suite.
 - Prettier check passed for `server/plugins/uploader.ts` and `package.json`; full repository lint passed. Production build passed.
 - Browser acceptance and native Windows/macOS checks have not been run.
@@ -29,7 +31,7 @@
 2. Verify settings persistence/sync and menu ergonomics in a browser. Settings sync/local persistence, alias arguments, built-in precedence, bounded alias chains, context-variable expansion, and menu command dispatch now have focused tests.
 3. Decide from the brief whether the data-only templates satisfy “scripting architecture.” If executable scripting is required, specify sandbox, permissions, lifecycle, compatibility, and errors before adding it.
 4. **IRC operator WHOIS/IP needs live verification** with authorized operator and ordinary-user accounts on the intended daemon. Simulated 338/378 and IPv4/IPv6 rendering tests pass; daemon policy may hide addresses.
-5. Complete the remaining security review of dependencies, authentication/session handling, upload edge cases, customization persistence/sync, and the ipinfo.io link. Dependency audit has 0 high/critical but 3 low and 22 moderate advisories. Link preview code documents an SSRF risk and is disabled by default (`defaults/config.js`); uploads use one-use random tokens with a 60-second lifetime and configured file-size limits. Sessions include derived token identifiers in the authenticated session-list response for revocation.
+5. Complete the remaining security review of dependencies, authentication/session handling, upload edge cases, customization persistence/sync, and the ipinfo.io link. Dependency audit has 0 high/critical/low and 7 moderate advisories, concentrated in `file-type` and `css-what` as described above. Link preview code documents an SSRF risk and is disabled by default (`defaults/config.js`); uploads use one-use random tokens with a 60-second lifetime and configured file-size limits. Sessions include derived token identifiers in the authenticated session-list response for revocation.
 6. Browser and Windows/macOS verification remain outstanding.
 
 ## Architecture
@@ -48,4 +50,4 @@
 
 ## Resume checkpoint
 
-The immediate next action is to review and locally commit the three pending dependency-hardening files after checking the working tree. Then run the two external-fetch tests where outbound access is available, continue the remaining security audit, and complete browser/native verification when those environments are available. IRC operator WHOIS/IP remains specifically **unverified live**.
+The immediate next action is to review and locally commit the pending follow-up dependency and lockfile changes after checking the working tree. Then evaluate migrations for the two remaining advisory families (`file-type` and `css-what`), run the two external-fetch tests where outbound access is available, continue the remaining security audit, and complete browser/native verification when those environments are available. IRC operator WHOIS/IP remains specifically **unverified live**.
