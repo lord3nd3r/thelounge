@@ -149,7 +149,7 @@ const input: PluginInputHandler = function (network, chan, cmd, args, extras) {
 		hostname: network.irc.user.host,
 		target: echoTarget,
 		group: targetGroup,
-		tags: replyTo ? {"+reply": replyTo} : undefined,
+		tags: replyTags,
 	};
 
 	if (batched) {

@@ -46,7 +46,7 @@ const input: PluginInputHandler = function (network, chan, cmd, args, extras) {
 					nick: irc.user.nick,
 					target: chan.name,
 					message: text,
-					tags: replyTo ? {"+reply": replyTo} : undefined,
+					tags: replyTags,
 				});
 			}
 

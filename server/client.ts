@@ -23,7 +23,7 @@ import {StorageCleaner} from "./storageCleaner";
 import {SearchQuery, SearchResponse} from "../shared/types/storage";
 import {SharedChan, ChanType} from "../shared/types/chan";
 import {SharedNetwork} from "../shared/types/network";
-import {ServerToClientEvents} from "../shared/types/socket-events";
+import {ClientToServerEvents, ServerToClientEvents} from "../shared/types/socket-events";
 import events from "./plugins/irc-events";
 
 type ClientPushSubscription = {
@@ -414,28 +414,25 @@ class Client {
 		});
 	}
 
-	input(data) {
-		const client = this;
-		const text: string = data.text;
+	input(data: Parameters<ClientToServerEvents["input"]>[0]) {
+		const {text} = data;
 
-		// This is either a normal message or a command escaped with a leading '/'
-		const isMessage = text.charAt(0) !== "/" || text.charAt(1) === "/";
-
-		// Networks supporting draft/multiline take the whole message as a single
-		// batch, everything else has to be sent one line at a time.
-		if (isMessage && text.includes("\n")) {
-			const target = client.find(data.target);
-
-			if (target && target.network.irc?.network.cap.isEnabled("draft/multiline")) {
-				client.inputLine(data);
-				return;
-			}
+		if (typeof text !== "string" || !text) {
+			return;
 		}
 
-		text.split("\n").forEach((line) => {
-			data.text = line;
-			client.inputLine(data);
-		});
+		// Let the message handler batch or split the text. Reinterpreting
+		// continuation lines as commands would change a paste on older networks.
+		if (!text.startsWith("/") || text.startsWith("//") || !text.includes("\n")) {
+			this.inputLine(data);
+			return;
+		}
+
+		for (const line of text.split(/\r?\n/)) {
+			if (line) {
+				this.inputLine({...data, text: line});
+			}
+		}
 	}
 
 	inputLine(data) {

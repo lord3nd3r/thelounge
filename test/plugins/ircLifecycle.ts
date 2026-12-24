@@ -76,6 +76,7 @@ async function exerciseConnection(credentials?: tls.TlsOptions) {
 	const waitFor = (check: () => void) => vi.waitFor(check, {timeout: 5000});
 	const lines: string[] = [];
 	let peer: Socket | undefined;
+	let capabilities = "";
 
 	const accept = (socket: Socket) => {
 		peer = socket;
@@ -83,7 +84,9 @@ async function exerciseConnection(credentials?: tls.TlsOptions) {
 			lines.push(line);
 
 			if (line.startsWith("CAP LS")) {
-				socket.write(":local CAP * LS :\r\n");
+				socket.write(`:local CAP * LS :${capabilities}\r\n`);
+			} else if (line.startsWith("CAP REQ :")) {
+				socket.write(`:local CAP * ACK :${line.slice(9)}\r\n`);
 			} else if (line === "CAP END") {
 				socket.write(
 					":local 001 tester :Welcome\r\n:local 005 tester MONITOR=10 :supported\r\n"
@@ -143,6 +146,16 @@ async function exerciseConnection(credentials?: tls.TlsOptions) {
 
 		expect(lines).toContain("PRIVMSG #test :hello world");
 
+		// A continuation line is text even when it looks like a command.
+		const paste = {target: channel.id, text: "example code\r\n/me waves\nend marker"};
+		client.input(paste);
+		await waitFor(() => expect(lines).toContain("PRIVMSG #test :end marker"));
+		expect(lines.filter((line) => line.startsWith("PRIVMSG")).slice(-3)).toEqual([
+			"PRIVMSG #test :example code",
+			"PRIVMSG #test :/me waves",
+			"PRIVMSG #test :end marker",
+		]);
+
 		client.input({target: lobby, text: "/disconnect test complete"});
 		await waitFor(() => expect(channel.state).toBe(ChanState.PARTED));
 		expect(lines).toContain("QUIT :test complete");
@@ -150,11 +163,32 @@ async function exerciseConnection(credentials?: tls.TlsOptions) {
 		expect(network.serverOptions.MONITOR).toBeNull();
 		expect(manager.identHandler.removeSocket).toHaveBeenCalledWith(1);
 
+		// Negotiate batching and replies on the second connection.
+		capabilities = "batch message-tags draft/multiline=max-bytes=4096,max-lines=3";
 		client.input({target: lobby, text: "/connect"});
 		await waitFor(() => expect(channel.state).toBe(ChanState.JOINED));
 		expect(network.userDisconnected).toBe(false);
 		expect(network.serverOptions.MONITOR).toBe(10);
 		expect(lines.filter((line) => /^JOIN #test$/i.test(line))).toHaveLength(2);
+
+		client.input({...paste, replyTo: "parent"});
+		await waitFor(() => expect(lines.some((line) => line.startsWith("BATCH -"))).toBe(true));
+		const batch = lines.slice(-5);
+		const id = batch[4].slice("BATCH -".length);
+		expect(batch).toEqual([
+			`@+reply=parent BATCH +${id} draft/multiline #test`,
+			`@batch=${id} PRIVMSG #test :example code`,
+			`@batch=${id} PRIVMSG #test :/me waves`,
+			`@batch=${id} PRIVMSG #test :end marker`,
+			`BATCH -${id}`,
+		]);
+
+		// The server allows three frames. A longer reply falls back to tagged messages.
+		client.input({target: channel.id, text: "one\ntwo\nthree\nfour", replyTo: "parent"});
+		await waitFor(() => expect(lines).toContain("@+reply=parent PRIVMSG #test four"));
+		expect(lines.slice(-4)).toEqual(
+			["one", "two", "three", "four"].map((line) => `@+reply=parent PRIVMSG #test ${line}`)
+		);
 
 		client.input({target: lobby, text: "/disconnect"});
 		await waitFor(() => expect(manager.identHandler.removeSocket).toHaveBeenCalledTimes(2));

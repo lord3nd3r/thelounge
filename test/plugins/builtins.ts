@@ -77,3 +77,28 @@ describe("built-in plugins", () => {
 		expect(part).toHaveBeenCalledWith(network, channel);
 	});
 });
+
+describe("multiline input", () => {
+	it("preserves command sequences and leaves the caller's input unchanged", () => {
+		const client = new Client(new ClientManager());
+		const dispatch = vi.spyOn(client, "inputLine").mockImplementation(() => {});
+		const data = Object.freeze({target: 1, text: "/away busy\r\n\n/nick tester"});
+
+		client.input(data);
+
+		expect(dispatch.mock.calls).toEqual([
+			[{target: 1, text: "/away busy"}],
+			[{target: 1, text: "/nick tester"}],
+		]);
+	});
+
+	it("keeps escaped commands and their continuation lines together", () => {
+		const client = new Client(new ClientManager());
+		const dispatch = vi.spyOn(client, "inputLine").mockImplementation(() => {});
+		const data = {target: 1, text: "//me waves\n/away busy", replyTo: "parent"};
+
+		client.input(data);
+
+		expect(dispatch).toHaveBeenCalledExactlyOnceWith(data);
+	});
+});

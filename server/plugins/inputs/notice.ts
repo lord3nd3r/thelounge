@@ -37,7 +37,7 @@ const input: PluginInputHandler = function (network, chan, cmd, args, extras) {
 			target: targetName,
 			group: targetGroup,
 			message: message,
-			tags: replyTo ? {"+reply": replyTo} : undefined,
+			tags: replyTags,
 		});
 	}
 

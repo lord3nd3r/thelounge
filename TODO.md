@@ -44,3 +44,11 @@
 - [x] Verify the production build, lint, type checks and 453 tests across 51 files on Linux with Node 24.19.0. All three IRC lifecycle tests also passed against the extracted local package.
 
 The trusted certificate test requires Node's `tls.setDefaultCACertificates` and skips when unavailable. Public IRC networks, native Windows and macOS remain unverified.
+
+## Phase 7 · Multiline messages and replies
+
+- [x] Route ordinary and slash-escaped pastes through the message handler on all networks. A later line starting with `/me` stays literal even without multiline support.
+- [x] Preserve command sequences when the first line starts with a command. Handle CRLF and blank lines without changing the caller's input object.
+- [x] Match local reply indicators to the tags sent for messages, actions and notices.
+- [x] Check the IRC frames over loopback TCP and TLS before and after negotiating multiline support. Verify a reply exceeding the line limit falls back to separately tagged messages.
+- [x] Pass the production build, lint, type checks and 458 tests across 52 files on Linux. Repeat all three lifecycle tests against the extracted package.
