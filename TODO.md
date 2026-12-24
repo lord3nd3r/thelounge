@@ -10,13 +10,17 @@
 
 ## Phase 2 · Restore client coverage
 
-- [ ] Include nine omitted helper suites under `test/client/js/helpers`. The existing Vitest patterns only discover client files with test suffixes.
-- [ ] Fix malformed IRC ports supplying blank fields to the Connect route in `client/js/socket-events/init.ts`. Two excluded tests reproduce this.
-- [ ] Fix the invalid JSON fallback in `client/js/socket.ts` that prevents the message suite from loading without server-provided transports.
-- [ ] Check the parser assertions against Vue's rendered DOM.
+- [x] Include nine omitted helper suites under `test/client/js/helpers`. The existing Vitest patterns only discover client files with test suffixes.
+- [x] Fix malformed IRC ports supplying blank fields to the Connect route in `client/js/socket-events/init.ts`. Two excluded tests reproduce this.
+- [x] Fix the invalid JSON fallback in `client/js/socket.ts` that prevents the message suite from loading without server-provided transports.
+- [x] Update Vue DOM assertions and preserve plain text for text-default symbols and explicit text variants.
 
 ## Phase 3 · Verify locally
 
-- [ ] Correct the README build instructions and document test prerequisites.
-- [ ] Repeat the production build, lint, full tests and packaged CLI check on Linux.
-- [ ] Review changes and commit locally. Leave remote branches and release workflows untouched.
+- [x] Correct the README build instructions and document test prerequisites.
+- [x] Linux verification passed the production build, lint, all 444 tests in 48 files and the packaged CLI version check.
+- [x] Review changes and commit locally. Leave remote branches and release workflows untouched.
+
+## Follow-up observations
+
+The baseline and final runs both logged Vite warnings about extensionless dynamic imports in `server/client.ts` and `server/plugins/inputs/index.ts`. Check both development and compiled plugin loading before changing these paths. Only Linux was tested locally.

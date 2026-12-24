@@ -65,7 +65,7 @@ The following commands install and run the development version of The Lounge:
 ```sh
 git clone https://github.com/thelounge/thelounge.git
 cd thelounge
-yarn install
+yarn install --frozen-lockfile
 NODE_ENV=production yarn build
 yarn start
 ```
@@ -80,13 +80,17 @@ your own risk. It is also not recommended to run this as root.
 Simply follow the instructions to run The Lounge from source above, on your own
 fork.
 
+Use the Node.js version in `.node-version` and Yarn Classic (1.22.22).
+Run `NODE_ENV=production yarn build` before the first test run. The asset tests read
+from `public/`, and the integration tests start a server on `127.0.0.1`.
+
 Before submitting any change, make sure to:
 
 - Read the [Contributing instructions](https://github.com/thelounge/thelounge/blob/master/.github/CONTRIBUTING.md#contributing)
 - Run `yarn test` to execute linters and the test suite
   - Run `yarn format:prettier` if linting fails
 - Run `yarn build:client` if you change or add anything in `client/js` or `client/components`
-  - The built files will be output to `public/` by webpack
+  - The built files will be output to `public/` by Vite
 - Run `yarn build:server` if you change anything in `server/`
   - The built files will be output to `dist/` by tsc
 - `yarn dev` can be used to start The Lounge with hot module reloading
