@@ -1,6 +1,7 @@
 import {expect, vi} from "vitest";
 import Client from "../../server/client";
 import ClientManager from "../../server/clientManager";
+import Config from "../../server/config";
 import inputs from "../../server/plugins/inputs";
 
 const initialCommands = inputs.getCommands();
@@ -26,6 +27,30 @@ describe("built-in plugins", () => {
 		expect(irc.listenerCount("socket connected")).toBe(1);
 		expect(irc.listenerCount("away")).toBeGreaterThan(0);
 	});
+
+	it.each([true, false])(
+		"passes the certificate verification default (%s) to /server",
+		(verify) => {
+			const client = new Client(new ClientManager());
+			const source = client.networkFromConfig({host: "example.org"});
+			client.networks.push(source);
+			const connect = vi.spyOn(client, "connectToNetwork").mockImplementation(() => {});
+			const original = Config.values.defaults.rejectUnauthorized;
+
+			try {
+				Config.values.defaults.rejectUnauthorized = verify;
+				client.input({target: source.getLobby().id, text: "/server irc.example.org +6697"});
+				expect(connect).toHaveBeenCalledWith({
+					host: "irc.example.org",
+					port: "6697",
+					tls: true,
+					rejectUnauthorized: verify,
+				});
+			} finally {
+				Config.values.defaults.rejectUnauthorized = original;
+			}
+		}
+	);
 
 	it("allows local commands without an IRC client and rejects network commands", () => {
 		const client = new Client(new ClientManager());

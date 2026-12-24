@@ -1,3 +1,4 @@
+import Config from "../../config";
 import Msg from "../../models/msg";
 import {OfflineInputHandler} from "./index";
 import {MessageType} from "../../../shared/types/msg";
@@ -39,7 +40,12 @@ const input: OfflineInputHandler = function (network, chan, cmd, args) {
 	}
 
 	const host = args[0];
-	this.connectToNetwork({host, port, tls});
+	this.connectToNetwork({
+		host,
+		port,
+		tls,
+		rejectUnauthorized: Config.values.defaults.rejectUnauthorized,
+	});
 
 	return true;
 };

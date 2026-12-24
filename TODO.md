@@ -36,4 +36,11 @@
 - [x] Repeat the loopback test against the compiled JavaScript from the local package and verify the packaged CLI version.
 - [x] Run the production build and 449 tests in 51 files on Linux.
 
-The committed fixture uses plain TCP. A separate local run against the package passed over TLS with an ephemeral certificate trusted only by the test process. Public IRC networks, native Windows and macOS remain unverified.
+## Phase 6 · TLS verification
+
+- [x] Honor `defaults.rejectUnauthorized` for new networks created with `/connect` or `/server`. Leave the form and saved network settings unchanged.
+- [x] Test both configured values and verify that the default rejects an untrusted loopback certificate before registration.
+- [x] Exercise registration, messaging and reconnect with an ephemeral trusted certificate. Restore the test worker's trust settings after the test.
+- [x] Verify the production build, lint, type checks and 453 tests across 51 files on Linux with Node 24.19.0. All three IRC lifecycle tests also passed against the extracted local package.
+
+The trusted certificate test requires Node's `tls.setDefaultCACertificates` and skips when unavailable. Public IRC networks, native Windows and macOS remain unverified.

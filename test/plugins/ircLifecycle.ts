@@ -2,16 +2,82 @@ import {once} from "node:events";
 import {createServer, type AddressInfo, type Socket} from "node:net";
 import {createInterface} from "node:readline";
 import {expect, it, vi} from "vitest";
+import tls from "node:tls";
+import {md, pki} from "node-forge";
 import Client from "../../server/client";
 import ClientManager from "../../server/clientManager";
 import {ChanState} from "../../shared/types/chan";
 
+const host = "127.0.0.1";
+
+function loopbackCertificate() {
+	const keys = pki.rsa.generateKeyPair(2048);
+	const cert = pki.createCertificate();
+	cert.publicKey = keys.publicKey;
+	cert.serialNumber = "01";
+	cert.validity.notBefore = new Date(Date.now() - 60000);
+	cert.validity.notAfter = new Date(Date.now() + 3600000);
+	cert.setSubject([{name: "commonName", value: "IRC test server"}]);
+	cert.setIssuer(cert.subject.attributes);
+	cert.setExtensions([{name: "subjectAltName", altNames: [{type: 7, ip: host}]}]);
+	cert.sign(keys.privateKey, md.sha256.create());
+	return {key: pki.privateKeyToPem(keys.privateKey), cert: pki.certificateToPem(cert)};
+}
+
 it("exchanges messages and rejoins the channel after a loopback IRC reconnect", async () => {
-	const host = "127.0.0.1";
+	await exerciseConnection();
+});
+
+it.runIf(typeof tls.setDefaultCACertificates === "function")(
+	"registers and reconnects over TLS with a trusted certificate",
+	async () => {
+		const credentials = loopbackCertificate();
+		const original = tls.getCACertificates();
+
+		try {
+			tls.setDefaultCACertificates([credentials.cert]);
+			await exerciseConnection(credentials);
+		} finally {
+			tls.setDefaultCACertificates(original);
+		}
+	}
+);
+
+it("rejects an untrusted TLS server before /connect registers", async () => {
+	const accepted = vi.fn((socket: tls.TLSSocket) => socket.destroy());
+	const server = tls.createServer(loopbackCertificate(), accepted);
+	const manager = new ClientManager();
+	manager.identHandler = {addSocket: vi.fn(), removeSocket: vi.fn()};
+	const client = new Client(manager);
+	vi.spyOn(client, "emit").mockImplementation(() => {});
+	vi.spyOn(client, "save").mockImplementation(() => {});
+	const source = client.networkFromConfig({host: "example.org"});
+	client.networks.push(source);
+	server.listen(0, host);
+	await once(server, "listening");
+
+	try {
+		const {port} = server.address() as AddressInfo;
+		client.input({target: source.getLobby().id, text: `/connect ${host} +${port}`});
+		const network = client.networks[1];
+		const closed = vi.fn();
+		network.irc!.once("socket close", closed);
+		await vi.waitFor(() => expect(closed).toHaveBeenCalled(), {timeout: 5000});
+		const [error] = closed.mock.calls[0];
+		expect(error).toMatchObject({code: "DEPTH_ZERO_SELF_SIGNED_CERT"});
+		expect(accepted).not.toHaveBeenCalled();
+		expect(network.getNetworkStatus().connected).toBe(false);
+	} finally {
+		await new Promise<void>((resolve) => server.close(() => resolve()));
+	}
+});
+
+async function exerciseConnection(credentials?: tls.TlsOptions) {
 	const waitFor = (check: () => void) => vi.waitFor(check, {timeout: 5000});
 	const lines: string[] = [];
 	let peer: Socket | undefined;
-	const server = createServer((socket) => {
+
+	const accept = (socket: Socket) => {
 		peer = socket;
 		createInterface({input: socket}).on("line", (line) => {
 			lines.push(line);
@@ -32,7 +98,9 @@ it("exchanges messages and rejoins the channel after a loopback IRC reconnect", 
 				socket.end();
 			}
 		});
-	});
+	};
+
+	const server = credentials ? tls.createServer(credentials, accept) : createServer(accept);
 
 	const manager = new ClientManager();
 	manager.identHandler = {addSocket: vi.fn(() => 1), removeSocket: vi.fn()};
@@ -45,7 +113,13 @@ it("exchanges messages and rejoins the channel after a loopback IRC reconnect", 
 
 	try {
 		const {port} = server.address() as AddressInfo;
-		client.connectToNetwork({host, port, tls: false, nick: "tester"});
+		client.connectToNetwork({
+			host,
+			port,
+			tls: !!credentials,
+			rejectUnauthorized: true,
+			nick: "tester",
+		});
 		const network = client.networks[0];
 		const lobby = network.getLobby().id;
 		await waitFor(() => expect(network.serverOptions.MONITOR).toBe(10));
@@ -92,4 +166,4 @@ it("exchanges messages and rejoins the channel after a loopback IRC reconnect", 
 		peer?.destroy();
 		await new Promise<void>((resolve) => server.close(() => resolve()));
 	}
-});
+}
