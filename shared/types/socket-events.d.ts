@@ -50,6 +50,7 @@ interface ServerToClientEvents {
 	"setting:all": EventHandler<{[key: string]: any}>;
 
 	"history:clear": EventHandler<{target: number}>;
+	"history:around:results": EventHandler<{chan: number; messages: SharedMsg[]}>;
 
 	"mute:changed": EventHandler<{target: number; status: boolean}>;
 
@@ -183,6 +184,7 @@ interface ClientToServerEvents {
 	"sign-out": (token?: string) => void;
 
 	"history:clear": EventHandler<{target: number}>;
+	"history:around": EventHandler<{target: number; time: number}>;
 
 	search: EventHandler<SearchQuery>;
 

@@ -22,6 +22,7 @@ import "./configuration";
 import "./changelog";
 import "./setting";
 import "./history_clear";
+import "./history_around";
 import "./mentions";
 import "./search";
 import "./mute_changed";

@@ -548,6 +548,16 @@ function initializeClient(
 		}
 	});
 
+	socket.on("history:around", (data) => {
+		if (
+			_.isPlainObject(data) &&
+			typeof data.target === "number" &&
+			typeof data.time === "number"
+		) {
+			client.historyAround(data);
+		}
+	});
+
 	if (!Config.values.public && !Config.values.ldap.enable) {
 		socket.on("change-password", (data) => {
 			if (_.isPlainObject(data)) {

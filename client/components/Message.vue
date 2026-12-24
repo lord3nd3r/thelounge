@@ -13,6 +13,7 @@
 		:data-command="message.command"
 		:data-from="message.from && message.from.nick"
 		:data-msgid="message.msgid"
+		:data-time="new Date(message.time).getTime()"
 		@touchstart.passive="onTouchStart"
 		@touchend="onTouchEnd"
 		@touchmove="onTouchCancel"

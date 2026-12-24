@@ -690,6 +690,39 @@ class Client {
 		return this.messageProvider.search(query);
 	}
 
+	historyAround(data: {target: number; time: number}) {
+		const target = this.find(data.target);
+
+		if (!target || !this.messageProvider || !Number.isFinite(data.time)) {
+			return;
+		}
+
+		const messages = this.messageProvider.getMessagesAround(
+			target.network.uuid,
+			target.chan.name,
+			data.time,
+			() => this.idMsg++
+		);
+
+		const isDuplicate = (left: Msg, right: Msg) =>
+			(left.msgid && left.msgid === right.msgid) ||
+			(left.time.getTime() === right.time.getTime() &&
+				left.type === right.type &&
+				left.from?.nick === right.from?.nick &&
+				left.text === right.text);
+
+		for (const message of messages) {
+			if (!target.chan.messages.some((existing) => isDuplicate(existing, message))) {
+				target.chan.messages.push(message);
+			}
+		}
+
+		target.chan.messages.sort(
+			(left, right) => left.time.getTime() - right.time.getTime() || left.id - right.id
+		);
+		this.emit("history:around:results", {chan: target.chan.id, messages});
+	}
+
 	open(socketId: string, target: number) {
 		// Due to how socket.io works internally, normal events may arrive later than
 		// the disconnect event, and because we can't control this timing precisely,

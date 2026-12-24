@@ -186,6 +186,26 @@ describe("SQLite unit tests", function () {
 		);
 	});
 
+	it("loads stored messages around a search result timestamp in chronological order", () => {
+		const network = new Network({uuid: "around"});
+		const channel = new Chan({name: "#test"});
+
+		for (let i = 0; i < 250; i++) {
+			store.index(
+				network,
+				channel,
+				new Msg({time: new Date(i * 1000), text: `message ${i}`})
+			);
+		}
+
+		let id = 1;
+		const messages = store.getMessagesAround(network.uuid, channel.name, 120_000, () => id++);
+		expect(messages).toHaveLength(200);
+		expect(messages[0].text).toBe("message 21");
+		expect(messages[99].text).toBe("message 120");
+		expect(messages[199].text).toBe("message 220");
+	});
+
 	it("deletes messages when asked to", function () {
 		const baseDate = new Date();
 

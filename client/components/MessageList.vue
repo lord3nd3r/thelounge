@@ -80,6 +80,7 @@ import {
 	watch,
 } from "vue";
 import {useStore} from "../js/store";
+import {useRoute, useRouter} from "vue-router";
 import {ClientChan, ClientMessage, ClientNetwork, ClientLinkPreview} from "../js/types";
 
 type CondensedMessageContainer = {
@@ -106,6 +107,8 @@ export default defineComponent({
 	},
 	setup(props) {
 		const store = useStore();
+		const route = useRoute();
+		const router = useRouter();
 
 		const chat = ref<HTMLDivElement | null>(null);
 		const loadMoreButton = ref<HTMLButtonElement | null>(null);
@@ -362,6 +365,29 @@ export default defineComponent({
 			}
 		};
 
+		const jumpToSearchTarget = async () => {
+			const time = Number(route.query.jumpTime);
+
+			if (!Number.isFinite(time)) {
+				return;
+			}
+
+			await nextTick();
+			const msgid = String(route.query.jumpMsgid || "");
+			const candidates = chat.value?.querySelectorAll<HTMLElement>(".msg") || [];
+			const target = Array.from(candidates).find((element) =>
+				msgid ? element.dataset.msgid === msgid : Number(element.dataset.time) === time
+			);
+
+			if (!target) {
+				return;
+			}
+
+			props.channel.scrolledToBottom = false;
+			target.scrollIntoView({block: "center"});
+			void router.replace({path: route.path, query: {}});
+		};
+
 		onMounted(() => {
 			chat.value?.addEventListener("scroll", handleScroll, {passive: true});
 
@@ -372,7 +398,13 @@ export default defineComponent({
 					historyObserver.value.observe(loadMoreButton.value);
 				}
 			});
+			void jumpToSearchTarget();
 		});
+
+		watch(
+			[() => route.query.jumpTime, () => props.channel.messages.length],
+			jumpToSearchTarget
+		);
 
 		watch(
 			() => props.channel.id,

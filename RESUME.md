@@ -1,44 +1,48 @@
 # Development resume notes
 
-Read this and `TODO.md`, then inspect `git status -sb` and `git diff` before editing. The user asked for one local batch of the remaining work. Do not discard, reset, or overwrite any existing changes.
+Read this and `TODO.md`, then inspect `git status -sb` and `git diff`. Preserve all prior commits and current working changes. Keep everything local; never push, publish, or deploy.
 
-## Git state and user constraints
+## Current branch and checkpoint
 
 - Workspace: `/home/ender/Projects/thelounge`
 - Branch: `dev/local-development`
-- Existing local history includes the initial audit/fixes, SQLite search work, and simulated WHOIS coverage. Preserve all commits.
-- The customization batch is committed locally as `426c2e3c`; working tree was clean after the commit. Never push, publish, or deploy.
-- The original project brief was not found. Search workspace/connected project docs before finalizing acceptance.
+- Customization feature batch is locally committed as `73ddc9ca`.
+- Search-result navigation is locally committed as `f0ec971c`.
+- Working tree was clean after both commits.
+- The original project brief was not found; locate it if available and check acceptance criteria against it.
 
-## What this batch implemented
+## Implemented search navigation
 
-- Settings `customAliases`, `contextVariables`, and `customContextMenus` in `client/js/settings.ts`, synchronized through the existing setting system.
-- JSON textareas and concise syntax guidance in General Settings.
-- Declarative custom user and channel context-menu commands in `client/js/helpers/contextMenu.ts`, wired through `client/components/ContextMenu.vue`.
-- Bounded JSON/template helpers in `server/plugins/inputs/customization.ts` and alias expansion in `server/client.ts`. Alias format is a JSON object, e.g. `{"greet":"msg {{nick}} Hello $*"}`. `$*`, `$1`, `$2` and `{{nick}}`, `{{channel}}`, `{{network}}`, `{{args}}`, `{{arg1}}`… are supported. Built-in and package commands take precedence. Alias chains are capped. Templates cannot contain line breaks or execute JavaScript.
-- Custom menu JSON array examples are in Settings UI. Entries have `scope` (`user` or `channel`), `label`, and `command`; command text is sent through normal input dispatch.
-- Three utility tests in `test/plugins/inputs/customizationTest.ts`.
-- Updated `TODO.md` with outstanding work and order.
+Clicking a search result emits `history:around` with its channel and timestamp, then navigates to the channel with jump query parameters. The server loads up to 100 SQLite messages before and 100 after that timestamp, merges them into the server channel and returns them to the client. The client merges them into channel history. `MessageList` waits for the target message DOM node, matches IRC msgid when available or timestamp otherwise, scrolls it into view, then removes the jump query parameters.
 
-## Verification outcome
+Relevant files:
 
-- Customization unit tests: 3 passed.
-- Client/test TypeScript checks, targeted ESLint, Prettier, and `git diff --check`: passed before the final small bounds/documentation edits. Re-run targeted checks after resuming.
-- Full Vitest attempt failed/stalled because loopback integration tests receive `listen EPERM` in this environment. Do not report full suite as green; rerun where local bind is allowed.
-- Production build, browser acceptance, and Windows/macOS checks remain outstanding.
+- `client/components/Windows/SearchResults.vue`
+- `client/components/MessageList.vue`
+- `client/components/Message.vue`
+- `client/js/socket-events/history_around.ts`
+- `client/js/socket-events/index.ts`
+- `shared/types/socket-events.d.ts`
+- `server/server.ts`, `server/client.ts`
+- `server/plugins/messageStorage/sqlite.ts`
+- Coverage: `test/client/js/searchTest.ts`, `test/plugins/sqlite.ts`
 
-## Resume checkpoint
+## Batch verification so far
 
-First rerun TypeScript, targeted ESLint/Prettier, and the custom unit test. Review the current diff for accidental edits. Then add focused integration coverage for alias input dispatch and custom menus, verify settings persistence/sync, and compare implementation to the original brief if found. Continue with storage-backed search-result navigation, full suite/build in a loopback-capable environment, browser/OS checks, security review, and authorized live WHOIS/IP verification, in that order per `TODO.md`.
+- Search and SQLite tests: 24 passed.
+- Customization tests: 4 passed.
+- TypeScript checks passed after search implementation.
+- ESLint passed after search implementation before adding the last search UI test.
+- Build passed after implementation before adding the last search UI test.
+- Formatting and `git diff --check` need a final run.
+- Full suite remains blocked by sandbox `listen EPERM` for loopback integrations.
 
-## Key architecture
+## Next exact steps
 
-- `client/js/helpers/contextMenu.ts`: built-in and custom menu item generation.
-- `client/components/ContextMenu.vue`: menu opening/display.
-- `client/js/settings.ts`, `client/components/Settings/General.vue`, `client/components/Windows/Settings.vue`: setting definitions, editor, generic form save.
-- `server/server.ts`: synchronized client setting persistence.
-- `server/client.ts`: input dispatch and custom alias expansion.
-- `server/plugins/inputs/customization.ts`: bounded parsing and interpolation.
-- `server/plugins/inputs/index.ts`: built-in/package command registry.
-- `client/components/Windows/SearchResults.vue`, `server/plugins/messageStorage/sqlite.ts`: pending search navigation work.
-- `client/components/MessageTypes/whois.vue`: WHOIS display. Live daemon permissions and operator response remain unverified.
+1. Inspect both local commits and run `git status -sb` before further work.
+2. The search navigation implementation passed targeted TypeScript, ESLint, Prettier, build, and search/SQLite checks. Full suite remains blocked by environment loopback permissions.
+3. Continue from `TODO.md`: find project brief; integration/browser checks for aliases and menus; live WHOIS verification with authorized accounts; security and cross-platform review.
+
+## Previous customization details
+
+Settings `customAliases`, `contextVariables`, `customContextMenus` are synchronized JSON strings. Alias values support `$*`, `$1`… and `{{name}}`. Menu entries use `scope` (`user` or `channel`), `label`, and `command`. Command text goes through normal input dispatch. Template sizes are bounded and line breaks rejected; there is no JavaScript evaluation.

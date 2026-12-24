@@ -63,7 +63,7 @@
 								v-for="(message, id) in messages"
 								:key="message.id"
 								class="result"
-								@click="jump(message, id)"
+								@click="jump(message)"
 							>
 								<DateMarker
 									v-if="shouldDisplayDateMarker(message, id)"
@@ -244,10 +244,21 @@ export default defineComponent({
 			el.scrollTop = el.scrollHeight;
 		};
 
-		const jump = (message: ClientMessage, id: number) => {
-			// TODO: Implement jumping to messages!
-			// This is difficult because it means client will need to handle a potentially nonlinear message set
-			// (loading IntersectionObserver both before AND after the messages)
+		const jump = (message: ClientMessage) => {
+			if (!channel.value) {
+				return;
+			}
+
+			const time = new Date(message.time).getTime();
+			socket.emit("history:around", {target: channel.value.id, time});
+			void router.push({
+				name: "RoutedChat",
+				params: {id: channel.value.id},
+				query: {
+					jumpTime: String(time),
+					...(message.msgid ? {jumpMsgid: message.msgid} : {}),
+				},
+			});
 		};
 
 		watch(

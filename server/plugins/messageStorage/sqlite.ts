@@ -122,6 +122,15 @@ export const rollbacks: Rollback[] = [
 export const getMessagesQuery =
 	"SELECT msg, type, time, msgid FROM messages WHERE network = ? AND channel = ? ORDER BY time DESC, id DESC LIMIT ?";
 
+type StoredMessageRow = {
+	msg: string;
+	type: string;
+	time: number;
+	network: string;
+	channel: string;
+	msgid: string | null;
+};
+
 class SqliteMessageStorage implements SearchableMessageStorage {
 	isEnabled: boolean;
 	database!: DatabaseSync;
@@ -497,6 +506,31 @@ class SqliteMessageStorage implements SearchableMessageStorage {
 		};
 	}
 
+	getMessagesAround(
+		networkUuid: string,
+		channelName: string,
+		time: number,
+		nextID: () => number
+	): Msg[] {
+		if (!this.isEnabled || !Number.isFinite(time)) {
+			return [];
+		}
+
+		const columns = "msg, type, time, network, channel, msgid";
+		const before = this.database
+			.prepare(
+				`SELECT ${columns} FROM messages WHERE network = ? AND channel = ? AND time <= ? ORDER BY time DESC, id DESC LIMIT 100`
+			)
+			.all(networkUuid, channelName.toLowerCase(), time) as StoredMessageRow[];
+		const after = this.database
+			.prepare(
+				`SELECT ${columns} FROM messages WHERE network = ? AND channel = ? AND time > ? ORDER BY time ASC, id ASC LIMIT 100`
+			)
+			.all(networkUuid, channelName.toLowerCase(), time) as StoredMessageRow[];
+
+		return [...parseStoredRows(before.reverse(), nextID), ...parseStoredRows(after, nextID)];
+	}
+
 	deleteMessages(req: DeletionRequest): number {
 		let sql = "delete from messages where id in (select id from messages where\n";
 		// We roughly get a timestamp from N days before.
@@ -537,6 +571,11 @@ function parseSearchRowsToMessages(
 		msgid: string | null;
 	}[]
 ) {
+	let nextId = id;
+	return parseStoredRows(rows, () => nextId++);
+}
+
+function parseStoredRows(rows: StoredMessageRow[], nextID: () => number) {
 	const messages: Msg[] = [];
 
 	for (const row of rows) {
@@ -545,14 +584,13 @@ function parseSearchRowsToMessages(
 		msg.type = row.type;
 		msg.networkUuid = row.network;
 		msg.channelName = row.channel;
-		msg.id = id;
+		msg.id = nextID();
 
 		if (row.msgid) {
 			msg.msgid = row.msgid;
 		}
 
 		messages.push(new Msg(msg));
-		id += 1;
 	}
 
 	return messages;
