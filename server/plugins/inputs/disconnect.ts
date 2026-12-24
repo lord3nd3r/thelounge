@@ -1,9 +1,8 @@
-import {PluginInputHandler} from "./index";
+import {OfflineInputHandler} from "./index";
 
 const commands = ["disconnect"];
-const allowDisconnected = true;
 
-const input: PluginInputHandler = function (network, chan, cmd, args) {
+const input: OfflineInputHandler = function (network, chan, cmd, args) {
 	const quitMessage = args[0] ? args.join(" ") : undefined;
 
 	network.quit(quitMessage);
@@ -15,5 +14,5 @@ const input: PluginInputHandler = function (network, chan, cmd, args) {
 export default {
 	commands,
 	input,
-	allowDisconnected,
+	allowDisconnected: true as const,
 };

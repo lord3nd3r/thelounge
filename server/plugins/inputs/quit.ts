@@ -1,12 +1,11 @@
 import _ from "lodash";
 
-import {PluginInputHandler} from "./index";
+import {OfflineInputHandler} from "./index";
 import ClientCertificate from "../clientCertificate";
 
 const commands = ["quit"];
-const allowDisconnected = true;
 
-const input: PluginInputHandler = function (network, chan, cmd, args) {
+const input: OfflineInputHandler = function (network, chan, cmd, args) {
 	const client = this;
 
 	client.networks = _.without(client.networks, network);
@@ -27,5 +26,5 @@ const input: PluginInputHandler = function (network, chan, cmd, args) {
 export default {
 	commands,
 	input,
-	allowDisconnected,
+	allowDisconnected: true as const,
 };

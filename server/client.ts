@@ -24,37 +24,7 @@ import {SearchQuery, SearchResponse} from "../shared/types/storage";
 import {SharedChan, ChanType} from "../shared/types/chan";
 import {SharedNetwork} from "../shared/types/network";
 import {ServerToClientEvents} from "../shared/types/socket-events";
-
-const events = [
-	"away",
-	"cap",
-	"connection",
-	"unhandled",
-	"ctcp",
-	"chghost",
-	"error",
-	"help",
-	"info",
-	"invite",
-	"join",
-	"kick",
-	"list",
-	"mode",
-	"modelist",
-	"monitor",
-	"motd",
-	"message",
-	"names",
-	"nick",
-	"part",
-	"quit",
-	"sasl",
-	"tagmsg",
-	"topic",
-	"welcome",
-	"whois",
-	"standard-reply",
-];
+import events from "./plugins/irc-events";
 
 type ClientPushSubscription = {
 	endpoint: string;
@@ -361,16 +331,12 @@ class Client {
 			return;
 		}
 
-		(network as NetworkWithIrcFramework).createIrcFramework(client);
+		const ircNetwork = network as NetworkWithIrcFramework;
+		ircNetwork.createIrcFramework(client);
 
-		// TODO
-		// eslint-disable-next-line @typescript-eslint/no-misused-promises
-		events.forEach(async (plugin) => {
-			(await import(`./plugins/irc-events/${plugin}`)).default.apply(client, [
-				network.irc,
-				network,
-			]);
-		});
+		for (const register of events) {
+			register.call(client, ircNetwork.irc, ircNetwork);
+		}
 
 		if (network.userDisconnected) {
 			network.getLobby().pushMessage(
@@ -381,9 +347,7 @@ class Client {
 				true
 			);
 		} else if (!isStartup) {
-			// irc is created in createIrcFramework
-			// TODO; fix type
-			network.irc!.connect();
+			ircNetwork.irc.connect();
 		}
 
 		if (!isStartup) {
@@ -525,18 +489,23 @@ class Client {
 		const plugin = inputs.userInputs.get(cmd);
 
 		if (plugin) {
-			if (!connected && !plugin.allowDisconnected) {
+			const extras = {replyTo: data.replyTo};
+
+			if (plugin.allowDisconnected) {
+				plugin.input.call(client, target.network, target.chan, cmd, args, extras);
+			} else if (connected) {
+				plugin.input.call(
+					client,
+					target.network as NetworkWithIrcFramework,
+					target.chan,
+					cmd,
+					args,
+					extras
+				);
+			} else {
 				emitFailureDisconnected();
-				return;
 			}
 
-			plugin.input.apply(client, [
-				target.network,
-				target.chan,
-				cmd,
-				args,
-				{replyTo: data.replyTo},
-			]);
 			return;
 		}
 

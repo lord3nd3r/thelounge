@@ -1,11 +1,10 @@
 import Msg from "../../models/msg";
-import {PluginInputHandler} from "./index";
+import {OfflineInputHandler} from "./index";
 import {MessageType} from "../../../shared/types/msg";
 
 const commands = ["connect", "server"];
-const allowDisconnected = true;
 
-const input: PluginInputHandler = function (network, chan, cmd, args) {
+const input: OfflineInputHandler = function (network, chan, cmd, args) {
 	if (args.length === 0) {
 		network.userDisconnected = false;
 		this.save();
@@ -48,5 +47,5 @@ const input: PluginInputHandler = function (network, chan, cmd, args) {
 export default {
 	commands,
 	input,
-	allowDisconnected,
+	allowDisconnected: true as const,
 };

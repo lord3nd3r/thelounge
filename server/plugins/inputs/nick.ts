@@ -1,12 +1,11 @@
-import {PluginInputHandler} from "./index";
+import {OfflineInputHandler} from "./index";
 
 import Msg from "../../models/msg";
 import {MessageType} from "../../../shared/types/msg";
 
 const commands = ["nick"];
-const allowDisconnected = true;
 
-const input: PluginInputHandler = function (network, chan, cmd, args) {
+const input: OfflineInputHandler = function (network, chan, cmd, args) {
 	if (args.length === 0) {
 		chan.pushMessage(
 			this,
@@ -54,7 +53,7 @@ const input: PluginInputHandler = function (network, chan, cmd, args) {
 			return;
 		}
 
-		network.irc.options.nick = network.irc.user.nick = newNick;
+		network.irc.user.nick = newNick;
 	}
 
 	network.setNick(newNick);
@@ -70,5 +69,5 @@ const input: PluginInputHandler = function (network, chan, cmd, args) {
 export default {
 	commands,
 	input,
-	allowDisconnected,
+	allowDisconnected: true as const,
 };

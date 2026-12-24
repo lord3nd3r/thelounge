@@ -1,6 +1,6 @@
 import Chan from "../../models/chan";
 import Network from "../../models/network";
-import {PluginInputHandler} from "./index";
+import {OfflineInputHandler} from "./index";
 
 import Msg from "../../models/msg";
 
@@ -9,7 +9,6 @@ import {MessageType} from "../../../shared/types/msg";
 import {ChanType} from "../../../shared/types/chan";
 
 const commands = ["mute", "unmute"];
-const allowDisconnected = true;
 
 function args_to_channels(network: Network, args: string[]) {
 	const targets: Chan[] = [];
@@ -38,7 +37,7 @@ function change_mute_state(client: Client, target: Chan, valueToSet: boolean) {
 	});
 }
 
-const input: PluginInputHandler = function (network, chan, cmd, args) {
+const input: OfflineInputHandler = function (network, chan, cmd, args) {
 	const valueToSet = cmd === "mute" ? true : false;
 	const client = this;
 
@@ -75,5 +74,5 @@ const input: PluginInputHandler = function (network, chan, cmd, args) {
 export default {
 	commands,
 	input,
-	allowDisconnected,
+	allowDisconnected: true as const,
 };

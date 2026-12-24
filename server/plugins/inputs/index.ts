@@ -4,31 +4,48 @@ import Chan, {Channel} from "../../models/chan";
 import Network, {NetworkWithIrcFramework} from "../../models/network";
 import {PackageInfo} from "../packages";
 import PublicClient from "../packages/publicClient";
+import action from "./action";
+import away from "./away";
+import ban from "./ban";
+import connect from "./connect";
+import ctcp from "./ctcp";
+import disconnect from "./disconnect";
+import ignore from "./ignore";
+import ignorelist from "./ignorelist";
+import invite from "./invite";
+import kick from "./kick";
+import kill from "./kill";
+import list from "./list";
+import mode from "./mode";
+import msg from "./msg";
+import nick from "./nick";
+import notice from "./notice";
+import part from "./part";
+import quit from "./quit";
+import raw from "./raw";
+import rejoin from "./rejoin";
+import topic from "./topic";
+import whois from "./whois";
+import mute from "./mute";
 
 export type InputExtras = {
 	replyTo?: string;
 };
 
-export type PluginInputHandler = (
+export type PluginInputHandler<T extends Network = NetworkWithIrcFramework> = (
 	this: Client,
-	network: NetworkWithIrcFramework,
+	network: T,
 	chan: Channel,
 	cmd: string,
 	args: string[],
 	extras?: InputExtras
 ) => void;
 
-type Plugin = {
-	commands: string[];
-	input: (
-		network: Network,
-		chan: Chan,
-		cmd: string,
-		args: string[],
-		extras?: InputExtras
-	) => void;
-	allowDisconnected?: boolean;
-};
+export type OfflineInputHandler = PluginInputHandler<Network>;
+
+type Plugin =
+	| {input: PluginInputHandler; allowDisconnected?: false}
+	| {input: OfflineInputHandler; allowDisconnected: true};
 
 type ExternalPluginCommand = {
 	packageInfo: PackageInfo;
@@ -58,55 +75,35 @@ const passThroughCommands = [
 
 const userInputs = new Map<string, Plugin>();
 const builtInInputs = [
-	"action",
-	"away",
-	"ban",
-	"connect",
-	"ctcp",
-	"disconnect",
-	"ignore",
-	"ignorelist",
-	"invite",
-	"kick",
-	"kill",
-	"list",
-	"mode",
-	"msg",
-	"nick",
-	"notice",
-	"part",
-	"quit",
-	"raw",
-	"rejoin",
-	"topic",
-	"whois",
-	"mute",
+	action,
+	away,
+	ban,
+	connect,
+	ctcp,
+	disconnect,
+	ignore,
+	ignorelist,
+	invite,
+	kick,
+	kill,
+	list,
+	mode,
+	msg,
+	nick,
+	notice,
+	part,
+	quit,
+	raw,
+	rejoin,
+	topic,
+	whois,
+	mute,
 ];
 
-for (const input of builtInInputs) {
-	import(`./${input}`)
-		.then(
-			(plugin: {
-				default: {
-					commands: string[];
-					input: (
-						network: Network,
-						chan: Chan,
-						cmd: string,
-						args: string[],
-						extras?: InputExtras
-					) => void;
-					allowDisconnected?: boolean;
-				};
-			}) => {
-				plugin.default.commands.forEach((command: string) =>
-					userInputs.set(command, plugin.default)
-				);
-			}
-		)
-		.catch((err) => {
-			log.error(err);
-		});
+for (const plugin of builtInInputs) {
+	for (const command of plugin.commands) {
+		userInputs.set(command, plugin);
+	}
 }
 
 const pluginCommands = new Map<string, ExternalPluginCommand>();

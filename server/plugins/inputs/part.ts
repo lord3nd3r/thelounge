@@ -1,4 +1,4 @@
-import {PluginInputHandler} from "./index";
+import {OfflineInputHandler} from "./index";
 
 import Msg from "../../models/msg";
 import Config from "../../config";
@@ -6,9 +6,8 @@ import {MessageType} from "../../../shared/types/msg";
 import {ChanType, ChanState} from "../../../shared/types/chan";
 
 const commands = ["close", "leave", "part"];
-const allowDisconnected = true;
 
-const input: PluginInputHandler = function (network, chan, cmd, args) {
+const input: OfflineInputHandler = function (network, chan, cmd, args) {
 	let target = chan;
 
 	if (args.length > 0) {
@@ -37,7 +36,7 @@ const input: PluginInputHandler = function (network, chan, cmd, args) {
 	if (
 		target.type !== ChanType.CHANNEL ||
 		target.state === ChanState.PARTED ||
-		!network.irc.connected
+		!network.irc?.connected
 	) {
 		this.part(network, target);
 	} else {
@@ -51,5 +50,5 @@ const input: PluginInputHandler = function (network, chan, cmd, args) {
 export default {
 	commands,
 	input,
-	allowDisconnected,
+	allowDisconnected: true as const,
 };
