@@ -78,6 +78,7 @@ export type State = {
 	serverHasSettings: boolean;
 	messageSearchResults: {
 		results: ClientMessage[];
+		hasMore: boolean;
 	} | null;
 	messageSearchPendingQuery: SearchQuery | null;
 	searchEnabled: boolean;
@@ -312,19 +313,9 @@ const mutations: Mutations = {
 		state.messageSearchResults = value;
 	},
 	addMessageSearchResults(state, value) {
-		// Append the search results and add networks and channels to new messages
-		if (!state.messageSearchResults) {
-			state.messageSearchResults = {results: []};
-		}
-
-		if (!value) {
-			return;
-		}
-
-		const results = [...value.results, ...state.messageSearchResults.results];
-
 		state.messageSearchResults = {
-			results,
+			results: [...value.results, ...(state.messageSearchResults?.results ?? [])],
+			hasMore: value.hasMore,
 		};
 	},
 };

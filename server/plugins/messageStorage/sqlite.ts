@@ -477,7 +477,8 @@ class SqliteMessageStorage implements SearchableMessageStorage {
 		const maxResults = 100;
 
 		select += " ORDER BY time DESC, id DESC LIMIT ? OFFSET ? ";
-		params.push(maxResults);
+		// Look one match ahead so an exact full page can still be the last page.
+		params.push(maxResults + 1);
 		params.push(query.offset);
 
 		const rows = this.database.prepare(select).all(...params) as {
@@ -491,7 +492,8 @@ class SqliteMessageStorage implements SearchableMessageStorage {
 
 		return {
 			...query,
-			results: parseSearchRowsToMessages(query.offset, rows).reverse(),
+			hasMore: rows.length > maxResults,
+			results: parseSearchRowsToMessages(query.offset, rows.slice(0, maxResults)).reverse(),
 		};
 	}
 

@@ -652,6 +652,7 @@ class Client {
 			return {
 				...query,
 				results: [],
+				hasMore: false,
 			};
 		}
 

@@ -18,11 +18,5 @@ socket.on("search:results", (response) => {
 	}
 
 	store.commit("messageSearchPendingQuery", null);
-
-	if (store.state.messageSearchResults) {
-		store.commit("addMessageSearchResults", response);
-		return;
-	}
-
-	store.commit("messageSearchResults", {results: response.results});
+	store.commit("addMessageSearchResults", response);
 });

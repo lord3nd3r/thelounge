@@ -2,6 +2,8 @@ import fs from "fs";
 import path from "path";
 import {expect} from "vitest";
 import util from "../util";
+import Chan from "../../server/models/chan";
+import Network from "../../server/models/network";
 import Msg from "../../server/models/msg";
 import {MessageType} from "../../shared/types/msg";
 import Config from "../../server/config";
@@ -131,6 +133,57 @@ describe("SQLite unit tests", function () {
 
 	afterEach(function () {
 		store.close();
+	});
+
+	it("preserves multiline reply context in history and search", () => {
+		const network = new Network({uuid: "history"});
+		const channel = new Chan({name: "#Chat"});
+		const reply = {
+			msgid: "reply",
+			replyTo: "parent",
+			replyToNick: "alice",
+			replyToText: "question",
+			text: "first line\nsecond line",
+			multiline: true,
+		};
+		store.index(network, channel, new Msg(reply));
+
+		const history = store.getMessages(network, channel, () => 42);
+		const search = store.search({
+			searchTerm: "second line",
+			channelName: "#CHAT",
+			networkUuid: network.uuid,
+			offset: 0,
+		});
+
+		expect(history).toMatchObject([{...reply, id: 42}]);
+		expect(search.results).toMatchObject([reply]);
+	});
+
+	it("reports older matches only when another search page exists", () => {
+		const network = new Network({uuid: "pages"});
+		const channel = new Chan({name: "#test"});
+		const query = {
+			searchTerm: "match",
+			channelName: channel.name,
+			networkUuid: network.uuid,
+			offset: 0,
+		};
+		const time = new Date();
+
+		for (let i = 0; i < 200; i++) {
+			store.index(network, channel, new Msg({text: `match ${i}`, time}));
+		}
+
+		const newest = store.search(query);
+		const oldest = store.search({...query, offset: 100});
+		expect(newest).toMatchObject({hasMore: true});
+		expect(oldest).toMatchObject({hasMore: false});
+		expect(newest.results).toHaveLength(100);
+		expect(oldest.results).toHaveLength(100);
+		expect([...oldest.results, ...newest.results].map((msg) => msg.text)).toEqual(
+			Array.from({length: 200}, (_, i) => `match ${i}`)
+		);
 	});
 
 	it("deletes messages when asked to", function () {

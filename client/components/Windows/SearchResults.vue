@@ -126,7 +126,7 @@ export default defineComponent({
 		const loadMoreButton = ref<HTMLButtonElement>();
 
 		const offset = ref(0);
-		const moreResultsAvailable = ref(false);
+		const moreResultsAvailable = computed(() => store.state.messageSearchResults?.hasMore);
 		const oldScrollTop = ref(0);
 		const oldChatHeight = ref(0);
 
@@ -184,7 +184,10 @@ export default defineComponent({
 				return true;
 			}
 
-			return new Date(previousMessage.time).getDay() !== new Date(message.time).getDay();
+			return (
+				new Date(previousMessage.time).toDateString() !==
+				new Date(message.time).toDateString()
+			);
 		};
 
 		const clearSearchState = () => {
@@ -214,7 +217,7 @@ export default defineComponent({
 				return;
 			}
 
-			offset.value += 100;
+			offset.value = messages.value.length;
 
 			oldScrollTop.value = chat.value.scrollTop;
 			oldChatHeight.value = chat.value.scrollHeight;
@@ -264,10 +267,6 @@ export default defineComponent({
 		);
 
 		watch(messages, async () => {
-			moreResultsAvailable.value = !!(
-				messages.value.length && !(messages.value.length % 100)
-			);
-
 			if (!offset.value) {
 				await jumpToBottom();
 			} else {
