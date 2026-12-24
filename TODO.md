@@ -29,4 +29,11 @@
 - [x] Include client and test TypeScript checks in `yarn test`. Load Vite declarations and serialize the TLS flag for Vue Router.
 - [x] Verify all 47 commands are immediately available in development, compiled and locally packed builds. The production build and 447 tests across 49 files passed on Linux.
 
-The startup checks used a deferred connection without contacting a live IRC network. Windows and macOS remain unverified.
+## Phase 5 · IRC connection lifecycle
+
+- [x] Exercise registration, channel joins, two-way messages, disconnect and reconnect over TCP using a temporary IRC fixture bound to `127.0.0.1`.
+- [x] Reproduce a stale startup command after a quick reconnect. Cancel delayed commands and joins on socket close and verify only the new session's work runs.
+- [x] Repeat the loopback test against the compiled JavaScript from the local package and verify the packaged CLI version.
+- [x] Run the production build and 449 tests in 51 files on Linux.
+
+The committed fixture uses plain TCP. A separate local run against the package passed over TLS with an ephemeral certificate trusted only by the test process. Public IRC networks, native Windows and macOS remain unverified.

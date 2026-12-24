@@ -36,6 +36,15 @@ export default <IrcEventHandler>function (irc, network) {
 	// Registration completes on RPL_WELCOME, before RPL_ISUPPORT tells us whether
 	// this server supports MONITOR, so the initial sync waits for whichever is last.
 	let monitorSyncPending = false;
+	const startupTimers = new Set<NodeJS.Timeout>();
+
+	function scheduleStartup(action: () => void, delay: number) {
+		const timer = setTimeout(() => {
+			startupTimers.delete(timer);
+			action();
+		}, delay);
+		startupTimers.add(timer);
+	}
 
 	function syncMonitorList() {
 		if (!monitorSyncPending || network.serverOptions.MONITOR === null) {
@@ -80,7 +89,7 @@ export default <IrcEventHandler>function (irc, network) {
 
 		if (Array.isArray(network.commands)) {
 			network.commands.forEach((cmd) => {
-				setTimeout(function () {
+				scheduleStartup(() => {
 					client.input({
 						target: network.getLobby().id,
 						text: cmd,
@@ -95,7 +104,7 @@ export default <IrcEventHandler>function (irc, network) {
 				return;
 			}
 
-			setTimeout(function () {
+			scheduleStartup(() => {
 				network.irc.join(chan.name, chan.key);
 			}, delay);
 			delay += 1000;
@@ -149,6 +158,12 @@ export default <IrcEventHandler>function (irc, network) {
 			identSocketId = 0;
 		}
 
+		// A quick reconnect must not replay work scheduled by the previous session.
+		for (const timer of startupTimers) {
+			clearTimeout(timer);
+		}
+
+		startupTimers.clear();
 		monitorSyncPending = false;
 		network.monitorList = [];
 		network.toBeMonitored = [];
