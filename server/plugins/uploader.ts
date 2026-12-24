@@ -2,7 +2,7 @@ import Config from "../config";
 import busboy, {BusboyHeaders, BusboyInstance} from "@fastify/busboy";
 import path from "path";
 import fs from "fs";
-import fileType from "file-type";
+import {loadEsm} from "load-esm";
 import crypto from "crypto";
 import log from "../log";
 import contentDisposition from "content-disposition";
@@ -307,8 +307,11 @@ class Uploader {
 			await handle.read(buffer, 0, 5120, 0);
 			await handle.close();
 
-			// returns {ext, mime} if found, null if not.
-			const file = await fileType.fromBuffer(buffer);
+			// file-type is ESM-only, so load it without relying on newer Node require(esm) support.
+			const {fileTypeFromBuffer} = await loadEsm<typeof import("file-type")>("file-type");
+
+			// returns {ext, mime} if found, undefined if not.
+			const file = await fileTypeFromBuffer(buffer);
 
 			// if a file type was detected correctly, return it
 			if (file) {

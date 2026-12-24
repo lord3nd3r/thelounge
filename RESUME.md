@@ -9,7 +9,7 @@ Read this and `TODO.md`, then inspect `git status -sb` and `git diff`. Preserve 
 - Customization feature batch is locally committed as `73ddc9ca`.
 - Search-result navigation is locally committed as `2e17bc7d`.
 - Alias/context menu integration tests and the 32 KiB server-side customization-setting bound are locally committed as `29b77259`.
-- The first dependency-hardening batch is committed as `14cd40c3`. Follow-up dependency and lockfile changes are uncommitted in `package.json` and `yarn.lock`; preserve and commit locally after review.
+- Dependency-hardening commits are `14cd40c3` and `c57c0433`. The `file-type` migration, uploader test, and updated lockfile are uncommitted; preserve and commit locally after review.
 - The original project brief was not found; locate it if available and check acceptance criteria against it.
 
 ## Implemented search navigation
@@ -40,17 +40,17 @@ Relevant files:
 - Added Yarn resolutions for patched transitive dependencies including `proxy-addr` 2.0.8 (the prior critical finding), Express parser/path matching, Socket.IO parser/WebSocket, IRC SOCKS IP parsing, and cache/HTML parser dependencies.
 - Updated `server/plugins/uploader.ts` to type its Busboy instance with `BusboyInstance` and avoid returning the stream pipe's unsafe `any` result.
 - Follow-up patches also update Busboy to 3.2.2, node-forge to 1.4.4, root/package-json semver to 7.8.6, Express qs to 6.16.1, and IRC SOCKS ip-address to 10.7.4.
-- Latest audit summary: 250 production dependencies; 0 high, 0 critical, 0 low, and 7 moderate advisories remain. The remaining advisories concern file-type 16.x (patched version 21.x; inspect ESM/API migration) and css-what 6.x under Cheerio (patched version 8.x; inspect compatible selector stack).
+- Updated `file-type` to 21.3.2 and added `load-esm` 1.0.3 for the ESM-only package. `server/plugins/uploader.ts` now loads `fileTypeFromBuffer`; `test/plugins/uploader.ts` verifies PNG and UTF-8 detection.
+- Latest audit summary: 247 production dependencies; 0 high, 0 critical, 0 low, and 6 moderate advisories remain, all in `css-what` 6.x under Cheerio. Patched `css-what` 8.x is ESM-only and incompatible with the project's Node 22.0+ support floor. Current Cheerio selectors are fixed strings in link-preview parsing, so no attacker-controlled selector input path was found. Revisit if call sites change or the Node floor moves.
 - Post-update type checks, full lint, production build, and focused suites passed. Focused suite: 33 tests in 6 files.
-- The broader post-update run excluding the two external-fetch files passed: 444 tests in 55 files. Type checks, lint, and production build passed again after the follow-up dependency patches.
+- The broader run excluding the two external-fetch files passed: 445 tests in 56 files. Type checks, lint, and production build passed after the `file-type` migration.
 - Full Vitest cannot finish cleanly in this environment because two tests fetch external URLs and time out: `test/plugins/storage.ts` thumbnail fetch and `test/plugins/link.ts` basic URL metadata fetch. The rest of the verbose run passed; rerun those tests with outbound network access.
 
 ## Next exact steps
 
-1. Review and locally commit pending `package.json` and `yarn.lock` changes.
-2. Evaluate compatibility migrations for remaining `file-type` and `css-what` advisories.
-3. Rerun the two external-fetch tests in a network-enabled test environment.
-4. Continue from `TODO.md`: complete authentication/session/upload/customization security review, verify browser menu ergonomics, perform live WHOIS verification with authorized accounts, and complete cross-platform checks.
+1. Review and locally commit pending `package.json`, `yarn.lock`, uploader, and uploader-test changes.
+2. Rerun the two external-fetch tests in a network-enabled test environment.
+3. Continue from `TODO.md`: complete authentication/session/upload/customization security review, verify browser menu ergonomics, perform live WHOIS verification with authorized accounts, and complete cross-platform checks.
 
 ## Previous customization details
 
