@@ -7,8 +7,9 @@ Read this and `TODO.md`, then inspect `git status -sb` and `git diff`. Preserve 
 - Workspace: `/home/ender/Projects/thelounge`
 - Branch: `dev/local-development`
 - Customization feature batch is locally committed as `73ddc9ca`.
-- Search-result navigation is locally committed as `f0ec971c`.
-- Working tree was clean after both commits.
+- Search-result navigation is locally committed as `2e17bc7d`.
+- Alias/context menu integration tests and the 32 KiB server-side customization-setting bound are locally committed as `29b77259`.
+- Current verification and handoff updates are uncommitted; preserve them and commit locally after review.
 - The original project brief was not found; locate it if available and check acceptance criteria against it.
 
 ## Implemented search navigation
@@ -29,19 +30,14 @@ Relevant files:
 
 ## Batch verification so far
 
-- Search and SQLite tests: 24 passed.
-- Customization tests: 4 passed.
-- TypeScript checks passed after search implementation.
-- ESLint passed after search implementation before adding the last search UI test.
-- Build passed after implementation before adding the last search UI test.
-- Formatting and `git diff --check` need a final run.
-- Full suite remains blocked by sandbox `listen EPERM` for loopback integrations.
+- Four focused suites: 35 passed (aliases, menus, search navigation, SQLite history).
+- Full `corepack yarn@1.22.22 test`: 475 passed in 56 files, including lint, types, style, and formatting. It required local loopback socket access.
+- Production build passed.
 
 ## Next exact steps
 
-1. Inspect both local commits and run `git status -sb` before further work.
-2. The search navigation implementation passed targeted TypeScript, ESLint, Prettier, build, and search/SQLite checks. Full suite remains blocked by environment loopback permissions.
-3. Continue from `TODO.md`: find project brief; integration/browser checks for aliases and menus; live WHOIS verification with authorized accounts; security and cross-platform review.
+1. Commit the current handoff updates locally after reviewing them.
+2. Continue from `TODO.md`: browser persistence/menu checks, live WHOIS verification with authorized accounts, complete security review, and cross-platform checks.
 
 ## Previous customization details
 

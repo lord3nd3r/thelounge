@@ -76,6 +76,49 @@ describe("built-in plugins", () => {
 		client.inputLine({target: channel.id, text: "/part"});
 		expect(part).toHaveBeenCalledWith(network, channel);
 	});
+
+	it("expands a custom alias and context variables through normal command dispatch", () => {
+		const client = new Client(new ClientManager());
+		vi.spyOn(client, "emit").mockImplementation(() => {});
+		const network = client.networkFromConfig({host: "example.org"});
+		client.networks.push(network);
+		const channel = network.getLobby();
+		client.config.clientSettings.customAliases = JSON.stringify({setnick: "nick {{chosen}}"});
+		client.config.clientSettings.contextVariables = JSON.stringify({chosen: "{{arg1}}"});
+
+		client.inputLine({target: channel.id, text: "/setnick newnick"});
+
+		expect(network.nick).toBe("newnick");
+	});
+
+	it("keeps built-in command precedence over a custom alias", () => {
+		const client = new Client(new ClientManager());
+		vi.spyOn(client, "emit").mockImplementation(() => {});
+		const network = client.networkFromConfig({host: "example.org"});
+		client.networks.push(network);
+		const channel = network.getLobby();
+		client.config.clientSettings.customAliases = JSON.stringify({nick: "away should-not-run"});
+
+		client.inputLine({target: channel.id, text: "/nick actualnick"});
+
+		expect(network.nick).toBe("actualnick");
+	});
+
+	it("allows a bounded chain of custom aliases", () => {
+		const client = new Client(new ClientManager());
+		vi.spyOn(client, "emit").mockImplementation(() => {});
+		const network = client.networkFromConfig({host: "example.org"});
+		client.networks.push(network);
+		const channel = network.getLobby();
+		client.config.clientSettings.customAliases = JSON.stringify({
+			setnick: "rename $*",
+			rename: "nick $1",
+		});
+
+		client.inputLine({target: channel.id, text: "/setnick chainnick"});
+
+		expect(network.nick).toBe("chainnick");
+	});
 });
 
 describe("multiline input", () => {

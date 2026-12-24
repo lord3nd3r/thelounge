@@ -769,6 +769,15 @@ function initializeClient(
 				return;
 			}
 
+			if (
+				["customAliases", "contextVariables", "customContextMenus"].includes(
+					newSetting.name
+				) &&
+				(typeof newSetting.value !== "string" || newSetting.value.length > 32_768)
+			) {
+				return;
+			}
+
 			// We do not need to do write operations and emit events if nothing changed.
 			if (client.config.clientSettings[newSetting.name] !== newSetting.value) {
 				client.config.clientSettings[newSetting.name] = newSetting.value;

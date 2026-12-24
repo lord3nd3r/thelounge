@@ -36,7 +36,14 @@ function appendCustomItems(
 	values: Record<string, string>
 ) {
 	try {
-		const entries = JSON.parse(store.state.settings.customContextMenus || "[]");
+		const rawEntries = store.state.settings.customContextMenus;
+		const rawVariables = store.state.settings.contextVariables;
+
+		if (rawEntries.length > 32_768 || rawVariables.length > 32_768) {
+			return;
+		}
+
+		const entries = JSON.parse(rawEntries || "[]");
 
 		if (!Array.isArray(entries)) {
 			return;
@@ -44,11 +51,15 @@ function appendCustomItems(
 
 		const vars: Record<string, string> = {...values};
 		const builtins = {...values};
-		const custom = JSON.parse(store.state.settings.contextVariables || "{}");
+		const custom = JSON.parse(rawVariables || "{}");
 
 		if (custom && typeof custom === "object" && !Array.isArray(custom)) {
 			for (const [key, value] of Object.entries(custom)) {
-				if (/^[a-zA-Z][\w-]{0,31}$/.test(key) && typeof value === "string") {
+				if (
+					/^[a-zA-Z][\w-]{0,31}$/.test(key) &&
+					typeof value === "string" &&
+					value.length <= 512
+				) {
 					vars[key] = value.replace(
 						/\{\{([a-zA-Z][\w-]*)\}\}/g,
 						(match, name) => builtins[name] ?? match
