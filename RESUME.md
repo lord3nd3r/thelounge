@@ -30,14 +30,14 @@ Relevant files:
 
 ## Batch verification so far
 
-- Four focused suites: 35 passed (aliases, menus, search navigation, SQLite history).
-- Full `corepack yarn@1.22.22 test`: 475 passed in 56 files, including lint, types, style, and formatting. It required local loopback socket access.
+- Focused alias, menu, search, and SQLite suites: 35 passed; settings persistence/sync test: 1 passed.
+- Full `corepack yarn@1.22.22 test`: 476 passed in 57 files, including lint, types, style, and formatting. It required local loopback socket access.
 - Production build passed.
 
 ## Next exact steps
 
 1. Commit the current handoff updates locally after reviewing them.
-2. Continue from `TODO.md`: browser persistence/menu checks, live WHOIS verification with authorized accounts, complete security review, and cross-platform checks.
+2. Continue from `TODO.md`: browser menu ergonomics, live WHOIS verification with authorized accounts, remaining security review, and cross-platform checks.
 
 ## Previous customization details
 

@@ -13,14 +13,14 @@
 
 ## Verification
 
-- Full `corepack yarn@1.22.22 test`: **475 tests passed in 56 files**. This required local loopback socket access, which the default sandbox denied; the elevated local test run completed successfully.
+- Full `corepack yarn@1.22.22 test`: **476 tests passed in 57 files**. This required local loopback socket access, which the default sandbox denied; the local test run completed successfully with that access.
 - Client/test TypeScript, ESLint, stylelint, Prettier, production build, and `git diff --check`: passed.
 - Browser acceptance and native Windows/macOS checks have not been run.
 
 ## Remaining requirements and verification
 
 1. Locate the original project brief. No brief or phase plan was found in the checkout or conversation; acceptance criteria may therefore be incomplete.
-2. Verify settings persistence/sync and menu ergonomics in a browser. Alias arguments, built-in precedence, bounded alias chains, context-variable expansion, and menu command dispatch now have focused tests.
+2. Verify settings persistence/sync and menu ergonomics in a browser. Settings sync/local persistence, alias arguments, built-in precedence, bounded alias chains, context-variable expansion, and menu command dispatch now have focused tests.
 3. Decide from the brief whether the data-only templates satisfy “scripting architecture.” If executable scripting is required, specify sandbox, permissions, lifecycle, compatibility, and errors before adding it.
 4. **IRC operator WHOIS/IP needs live verification** with authorized operator and ordinary-user accounts on the intended daemon. Simulated 338/378 and IPv4/IPv6 rendering tests pass; daemon policy may hide addresses.
 5. Complete the remaining security review of dependencies, authentication/session handling, upload edge cases, customization persistence/sync, and the ipinfo.io link. Link preview code documents an SSRF risk and is disabled by default (`defaults/config.js`); uploads use one-use random tokens with a 60-second lifetime and configured file-size limits. Sessions include derived token identifiers in the authenticated session-list response for revocation.
