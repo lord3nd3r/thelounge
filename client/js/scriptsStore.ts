@@ -1,7 +1,10 @@
 import {reactive} from "vue";
 import socket from "./socket";
 import {
+	ScriptDialogDefinition,
+	ScriptDialogInteraction,
 	ScriptLogEntry,
+	ScriptNotificationPayload,
 	ScriptLogLevel,
 	ScriptRecord,
 	ScriptSaveInput,
@@ -21,6 +24,9 @@ export const scriptsState = reactive({
 	logs: [] as ScriptLogEntry[],
 	variables: [] as ScriptVariableEntry[],
 	timers: [] as ScriptTimerSummary[],
+	dialogs: [] as ScriptDialogDefinition[],
+	focusedDialogId: null as string | null,
+	notifications: [] as ScriptNotificationPayload[],
 	validation: null as ScriptValidationResult | null,
 	lastSaveResult: null as ScriptsSaveResponse | null,
 	loading: {
@@ -73,6 +79,61 @@ export function setScriptsVars(vars: ScriptVariableEntry[]) {
 	scriptsState.loading.vars = false;
 }
 
+const notificationTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function setScriptsDialogs(dialogs: ScriptDialogDefinition[]) {
+	scriptsState.dialogs = Array.isArray(dialogs) ? dialogs : [];
+}
+
+export function upsertScriptDialog(dialog: ScriptDialogDefinition) {
+	const idx = scriptsState.dialogs.findIndex((d) => d.dialogId === dialog.dialogId);
+
+	if (idx >= 0) {
+		scriptsState.dialogs.splice(idx, 1, dialog);
+	} else {
+		scriptsState.dialogs.push(dialog);
+	}
+
+	scriptsState.focusedDialogId = dialog.dialogId;
+}
+
+export function removeScriptDialog(dialogId: string) {
+	scriptsState.dialogs = scriptsState.dialogs.filter((d) => d.dialogId !== dialogId);
+
+	if (scriptsState.focusedDialogId === dialogId) {
+		scriptsState.focusedDialogId = null;
+	}
+}
+
+export function dismissScriptNotification(id: string) {
+	const timer = notificationTimers.get(id);
+
+	if (timer) {
+		clearTimeout(timer);
+		notificationTimers.delete(id);
+	}
+
+	scriptsState.notifications = scriptsState.notifications.filter((n) => n.id !== id);
+}
+
+export function pushScriptNotification(payload: ScriptNotificationPayload) {
+	scriptsState.notifications.push(payload);
+
+	if (scriptsState.notifications.length > 6) {
+		const oldest = scriptsState.notifications.shift();
+
+		if (oldest) {
+			dismissScriptNotification(oldest.id);
+		}
+	}
+
+	const timeout = Math.min(30_000, Math.max(1500, payload.timeoutMs || 5000));
+	const handle = setTimeout(() => {
+		dismissScriptNotification(payload.id);
+	}, timeout);
+	notificationTimers.set(payload.id, handle);
+}
+
 export function setScriptsTimers(timers: ScriptTimerSummary[]) {
 	scriptsState.timers = Array.isArray(timers) ? timers : [];
 	scriptsState.loading.timers = false;
@@ -115,11 +176,29 @@ export const scriptsActions = {
 		socket.emit("scripts:timers:clear", {timerId});
 	},
 
+	fetchDialogs() {
+		socket.emit("scripts:dialogs:list");
+	},
+
+	interactDialog(interaction: ScriptDialogInteraction) {
+		socket.emit("scripts:dialog:interact", interaction);
+	},
+
+	closeDialog(dialogId: string) {
+		removeScriptDialog(dialogId);
+		socket.emit("scripts:dialog:close", {dialogId});
+	},
+
+	focusDialog(dialogId: string) {
+		scriptsState.focusedDialogId = dialogId;
+	},
+
 	fetchAll() {
 		this.fetchScripts();
 		this.fetchLogs();
 		this.fetchVariables();
 		this.fetchTimers();
+		this.fetchDialogs();
 	},
 
 	saveScript(input: ScriptSaveInput) {

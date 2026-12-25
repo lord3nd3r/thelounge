@@ -41,7 +41,8 @@
 					<code>PRIVMSG</code>, <code>MODE</code>, <code>TOPIC</code>,
 					<code>INVITE</code>, <code>CTCP</code>, <code>CTCPREPLY</code>,
 					<code>RAW</code> (requires <code>events:raw</code>), <code>TIMER</code>,
-					<code>INPUT</code>, <code>MENU</code> (custom context menu script actions).
+					<code>INPUT</code>, <code>MENU</code>, <code>DIALOG</code> (declarative dialog
+					interactions).
 				</p>
 				<p>
 					<strong>Filter keys:</strong>
@@ -83,6 +84,10 @@
 						<code>lounge.bus.on/off/emit</code> <em>(scripts:ipc, same-user only)</em>
 					</li>
 					<li><code>lounge.log.debug/info/warn/error(...)</code></li>
+					<li>
+						<code>lounge.ui.openDialog/updateDialog/closeDialog/notify</code>
+						<em>(ui:dialogs)</em>
+					</li>
 					<li>
 						<code>lounge.meta</code> (<code>scriptId</code>, <code>scriptName</code>,
 						<code>permissions</code>)

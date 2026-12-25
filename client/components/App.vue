@@ -12,6 +12,8 @@
 		<ImageViewer ref="imageViewer" />
 		<ContextMenu ref="contextMenu" />
 		<ConfirmDialog ref="confirmDialog" />
+		<ScriptDialogOverlay />
+		<ScriptNotifications />
 		<div id="upload-overlay"></div>
 	</div>
 </template>
@@ -29,6 +31,8 @@ import ImageViewer from "./ImageViewer.vue";
 import ContextMenu from "./ContextMenu.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import Mentions from "./Mentions.vue";
+import ScriptDialogOverlay from "./Scripts/ScriptDialogOverlay.vue";
+import ScriptNotifications from "./Scripts/ScriptNotifications.vue";
 import {
 	computed,
 	provide,
@@ -54,6 +58,8 @@ export default defineComponent({
 		ContextMenu,
 		ConfirmDialog,
 		Mentions,
+		ScriptDialogOverlay,
+		ScriptNotifications,
 	},
 	setup() {
 		const store = useStore();

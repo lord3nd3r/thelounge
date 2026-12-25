@@ -39,6 +39,7 @@
 			<PopupsTab v-else-if="activeTab === 'popups'" />
 			<VariablesTab v-else-if="activeTab === 'variables'" />
 			<TimersTab v-else-if="activeTab === 'timers'" />
+			<DialogsTab v-else-if="activeTab === 'dialogs'" />
 			<LogsTab v-else-if="activeTab === 'logs'" />
 			<ApiDocsTab v-else-if="activeTab === 'docs'" @load-example="onLoadExample" />
 		</div>
@@ -53,12 +54,21 @@ import AliasesTab from "../Scripts/AliasesTab.vue";
 import PopupsTab from "../Scripts/PopupsTab.vue";
 import VariablesTab from "../Scripts/VariablesTab.vue";
 import TimersTab from "../Scripts/TimersTab.vue";
+import DialogsTab from "../Scripts/DialogsTab.vue";
 import LogsTab from "../Scripts/LogsTab.vue";
 import ApiDocsTab from "../Scripts/ApiDocsTab.vue";
 import {scriptsActions, scriptsState} from "../../js/scriptsStore";
 import {ScriptExample} from "../../js/helpers/scriptsImportExport";
 
-type ScriptsTabId = "scripts" | "aliases" | "popups" | "variables" | "timers" | "logs" | "docs";
+type ScriptsTabId =
+	| "scripts"
+	| "aliases"
+	| "popups"
+	| "variables"
+	| "timers"
+	| "dialogs"
+	| "logs"
+	| "docs";
 
 export default defineComponent({
 	name: "Scripts",
@@ -69,6 +79,7 @@ export default defineComponent({
 		PopupsTab,
 		VariablesTab,
 		TimersTab,
+		DialogsTab,
 		LogsTab,
 		ApiDocsTab,
 	},
@@ -82,6 +93,7 @@ export default defineComponent({
 			{id: "popups", label: "Popups"},
 			{id: "variables", label: "Variables", badge: scriptsState.variables.length},
 			{id: "timers", label: "Timers", badge: scriptsState.timers.length},
+			{id: "dialogs", label: "Dialogs", badge: scriptsState.dialogs.length},
 			{id: "logs", label: "Console & Logs", badge: scriptsState.logs.length},
 			{id: "docs", label: "API & Examples"},
 		]);
@@ -97,6 +109,8 @@ export default defineComponent({
 				scriptsActions.fetchLogs();
 			} else if (tabId === "timers") {
 				scriptsActions.fetchTimers();
+			} else if (tabId === "dialogs") {
+				scriptsActions.fetchDialogs();
 			} else if (tabId === "variables") {
 				scriptsActions.fetchVariables();
 			} else if (tabId === "scripts") {

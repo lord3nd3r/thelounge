@@ -60,6 +60,13 @@ export const SCRIPT_PERMISSION_META: readonly ScriptPermissionMeta[] = [
 			"Allow emitting and listening to messages on your user-scoped script event bus.",
 		risk: "low",
 	},
+	{
+		id: "ui:dialogs",
+		label: "Custom Dialogs & Notifications",
+		description:
+			"Allow opening declarative modal dialogs, custom panels, and toast notifications.",
+		risk: "low",
+	},
 ];
 
 export type ScriptExample = {
@@ -120,6 +127,56 @@ lounge.timers.setInterval("hourly-heartbeat", 60 * 60 * 1000, () => {
 	const runs = Number(lounge.vars.get("heartbeatRuns") || 0) + 1;
 	lounge.vars.set("heartbeatRuns", runs);
 	lounge.log.info("Server-side heartbeat #" + runs);
+});
+`,
+	},
+	{
+		id: "moderation-dialog",
+		name: "Moderation Dialog Panel",
+		description:
+			"Opens a declarative custom modal dialog from a context menu action and displays a confirmation toast.",
+		permissions: ["ui:dialogs", "irc:command"],
+		code: `// Moderation Dialog Panel
+// Trigger from a user context menu entry with scriptAction: "open-mod-dialog"
+let activeDialogId = null;
+
+lounge.on("MENU", {action: "open-mod-dialog"}, (ev) => {
+	activeDialogId = lounge.ui.openDialog({
+		title: "Moderate " + (ev.nick || "user"),
+		mode: "modal",
+		width: "sm",
+		controls: [
+			{type: "paragraph", text: "Select an action for " + (ev.nick || "user") + " in " + (ev.channel || ""), tone: "muted"},
+			{type: "text", id: "nick", label: "Nickname", value: ev.nick || "", required: true},
+			{type: "text", id: "channel", label: "Channel", value: ev.channel || "", required: true},
+			{type: "text", id: "network", label: "Network", value: ev.network || "", required: true},
+			{type: "select", id: "action", label: "Action", value: "kick", options: [
+				{label: "Kick", value: "kick"},
+				{label: "Ban (+b)", value: "ban"},
+				{label: "Whois", value: "whois"},
+			]},
+			{type: "text", id: "reason", label: "Reason", placeholder: "Optional reason"},
+			{type: "button", id: "run", label: "Execute", variant: "primary", submit: true},
+		],
+	});
+});
+
+lounge.on("DIALOG", (ev) => {
+	if (ev.dialogId !== activeDialogId || ev.kind !== "submit") {
+		return;
+	}
+
+	const {nick, channel, network, action, reason} = ev.values || {};
+	if (action === "kick") {
+		lounge.irc.command(network, channel, "/kick " + nick + (reason ? " " + reason : ""));
+	} else if (action === "ban") {
+		lounge.irc.command(network, channel, "/ban " + nick);
+	} else if (action === "whois") {
+		lounge.irc.command(network, channel, "/whois " + nick);
+	}
+
+	lounge.ui.closeDialog(ev.dialogId);
+	lounge.ui.notify({title: "Action sent", body: action + " -> " + nick, level: "success"});
 });
 `,
 	},

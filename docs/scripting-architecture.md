@@ -148,6 +148,11 @@ Every script receives a frozen global `lounge` object:
   - `lounge.bus.on(topic, callback)` -> returns `subscriptionId`
   - `lounge.bus.off(subscriptionId)`
   - `lounge.bus.emit(topic, payload)`
+- **Declarative Dialogs & Notifications** _(requires `ui:dialogs`, zero raw HTML)_:
+  - `lounge.ui.openDialog({ title, mode?: "modal" | "panel", width?: "sm" | "md" | "lg", controls })` -> returns `dialogId`
+  - `lounge.ui.updateDialog(dialogId, patch)`
+  - `lounge.ui.closeDialog(dialogId)`
+  - `lounge.ui.notify({ title, body, level?: "info" | "success" | "warn" | "error", timeoutMs? })`
 - **Logging**:
   - `lounge.log.debug(...args)`, `info(...args)`, `warn(...args)`, `error(...args)`
 

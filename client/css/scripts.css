@@ -599,3 +599,254 @@
 		box-shadow: none;
 	}
 }
+
+.scripts-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	background: var(--overlay-bg-color, rgb(0 0 0 / 50%));
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	z-index: 1200;
+}
+
+.scripts-modal-dialog {
+	background: var(--window-bg-color);
+	color: var(--body-color);
+	border-radius: 8px;
+	box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+	width: 100%;
+	max-height: 85vh;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.scripts-custom-panel {
+	position: fixed;
+	right: 16px;
+	bottom: 16px;
+	background: var(--window-bg-color);
+	color: var(--body-color);
+	border: 1px solid rgb(128 128 128 / 30%);
+	border-radius: 8px;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+	max-height: 70vh;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	z-index: 1150;
+}
+
+.scripts-dlg-width-sm {
+	max-width: 380px;
+}
+
+.scripts-dlg-width-md {
+	max-width: 560px;
+}
+
+.scripts-dlg-width-lg {
+	max-width: 780px;
+}
+
+.scripts-dlg-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 12px 16px;
+	border-bottom: 1px solid rgb(128 128 128 / 25%);
+}
+
+.scripts-dlg-title-group {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.scripts-dlg-body {
+	padding: 16px;
+	overflow-y: auto;
+}
+
+.scripts-dialog-controls {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.scripts-dlg-heading {
+	margin: 0;
+	color: var(--window-heading-color);
+}
+
+.scripts-dlg-paragraph {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.scripts-dlg-tone-muted {
+	color: var(--body-color-muted);
+}
+
+.scripts-dlg-tone-info {
+	color: var(--link-color);
+}
+
+.scripts-dlg-tone-warn {
+	color: #b45309;
+}
+
+.scripts-dlg-tone-error {
+	color: #dc3545;
+}
+
+.scripts-dlg-divider {
+	border: 0;
+	border-top: 1px solid rgb(128 128 128 / 25%);
+	margin: 4px 0;
+}
+
+.scripts-dlg-fieldset {
+	border: 1px solid rgb(128 128 128 / 25%);
+	border-radius: 6px;
+	padding: 8px 10px;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.scripts-dlg-button-wrap {
+	display: flex;
+	gap: 8px;
+}
+
+.scripts-dlg-tabs {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.scripts-dlg-tab-bar {
+	display: flex;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	border-bottom: 1px solid rgb(128 128 128 / 25%);
+	gap: 4px;
+}
+
+.scripts-dlg-table-wrap {
+	overflow-x: auto;
+}
+
+.scripts-dlg-list {
+	margin: 0;
+	padding-left: 20px;
+	font-size: 13px;
+}
+
+.scripts-dlg-progress {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.scripts-dlg-progress-label {
+	display: flex;
+	justify-content: space-between;
+	font-size: 12px;
+}
+
+.scripts-dlg-progress progress {
+	width: 100%;
+	height: 10px;
+}
+
+.scripts-dlg-preview-box {
+	border: 1px solid rgb(128 128 128 / 25%);
+	border-radius: 6px;
+	padding: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.scripts-dlg-preview-box h4 {
+	margin: 0;
+}
+
+.scripts-toast-stack {
+	position: fixed;
+	top: 16px;
+	right: 16px;
+	width: min(360px, calc(100vw - 32px));
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	z-index: 1300;
+	pointer-events: none;
+}
+
+.scripts-toast {
+	pointer-events: auto;
+	background: var(--window-bg-color);
+	color: var(--body-color);
+	border: 1px solid rgb(128 128 128 / 30%);
+	border-left: 4px solid var(--link-color);
+	border-radius: 6px;
+	padding: 10px 12px;
+	box-shadow: 0 6px 18px rgb(0 0 0 / 22%);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.scripts-toast-success {
+	border-left-color: #22c55e;
+}
+
+.scripts-toast-warn {
+	border-left-color: #d97706;
+}
+
+.scripts-toast-error {
+	border-left-color: #dc3545;
+}
+
+.scripts-toast-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+}
+
+.scripts-toast-close {
+	margin-left: auto;
+	background: transparent;
+	border: 0;
+	color: var(--body-color-muted);
+	cursor: pointer;
+	font-size: 16px;
+	line-height: 1;
+	padding: 0 4px;
+}
+
+.scripts-toast-body {
+	margin: 0;
+	font-size: 13px;
+	word-break: break-word;
+}
+
+@media (max-width: 768px) {
+	.scripts-custom-panel {
+		left: 8px;
+		right: 8px;
+		bottom: 8px;
+		max-width: none;
+	}
+}
