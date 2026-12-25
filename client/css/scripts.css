@@ -542,3 +542,60 @@
 		overflow-x: auto;
 	}
 }
+
+.context-menu-root-wrapper {
+	position: absolute;
+	outline: 0;
+}
+
+.context-menu-root-wrapper > #context-menu {
+	position: relative;
+}
+
+.context-menu-submenu-trigger {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.context-menu-arrow {
+	margin-left: auto;
+	font-size: 11px;
+	opacity: 0.7;
+}
+
+.context-menu-submenu {
+	position: absolute;
+	top: -6px;
+	left: 100%;
+	list-style: none;
+	margin: 0;
+	padding: 0 6px;
+	min-width: 180px;
+	font-size: 14px;
+	background-color: #fff;
+	box-shadow: 0 3px 12px rgb(0 0 0 / 15%);
+	border: 1px solid rgb(0 0 0 / 15%);
+	border-radius: 5px;
+	z-index: 1010;
+}
+
+.context-menu-submenu.flip-left {
+	left: auto;
+	right: 100%;
+}
+
+.context-menu-custom-icon {
+	margin-right: 6px;
+}
+
+@media (max-width: 768px) {
+	.context-menu-submenu,
+	.context-menu-submenu.flip-left {
+		position: static;
+		margin-top: 4px;
+		box-shadow: none;
+	}
+}

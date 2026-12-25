@@ -41,12 +41,13 @@
 					<code>PRIVMSG</code>, <code>MODE</code>, <code>TOPIC</code>,
 					<code>INVITE</code>, <code>CTCP</code>, <code>CTCPREPLY</code>,
 					<code>RAW</code> (requires <code>events:raw</code>), <code>TIMER</code>,
-					<code>INPUT</code>.
+					<code>INPUT</code>, <code>MENU</code> (custom context menu script actions).
 				</p>
 				<p>
 					<strong>Filter keys:</strong>
 					<code>network</code>, <code>channel</code>, <code>nick</code>,
-					<code>contains</code>, <code>regex</code>, <code>regexFlags</code>.
+					<code>contains</code>, <code>regex</code>, <code>regexFlags</code>,
+					<code>action</code>, <code>scope</code>.
 				</p>
 			</div>
 

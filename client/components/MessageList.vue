@@ -1,5 +1,5 @@
 <template>
-	<div ref="chat" class="chat" tabindex="-1">
+	<div ref="chat" class="chat" tabindex="-1" @contextmenu="onChatContextMenu">
 		<div v-show="channel.moreHistoryAvailable" class="show-more">
 			<button
 				ref="loadMoreButton"
@@ -450,12 +450,66 @@ export default defineComponent({
 			}
 		});
 
+		const onChatContextMenu = (event: MouseEvent) => {
+			const selection =
+				typeof window !== "undefined" ? window.getSelection()?.toString() : "";
+
+			if (selection && selection.trim().length > 0) {
+				return;
+			}
+
+			const target = event.target as HTMLElement | null;
+
+			if (!target || target.closest(".user, .inline-channel")) {
+				return;
+			}
+
+			const linkEl = target.closest("a[href]") as HTMLAnchorElement | null;
+			const href = linkEl?.getAttribute("href") || "";
+			const safeUrl = /^https?:/i.test(href) ? href : undefined;
+
+			const msgEl = target.closest(".msg") as HTMLElement | null;
+
+			if (msgEl && msgEl.id && msgEl.id.startsWith("msg-")) {
+				const rawId = Number(msgEl.id.slice(4));
+				const message = props.channel.messages.find((m) => m.id === rawId);
+
+				if (message) {
+					eventbus.emit("contextmenu:message", {
+						event,
+						channel: props.channel,
+						network: props.network,
+						message,
+						url: safeUrl,
+					});
+					return;
+				}
+			}
+
+			if (safeUrl) {
+				eventbus.emit("contextmenu:url", {
+					event,
+					channel: props.channel,
+					network: props.network,
+					url: safeUrl,
+				});
+				return;
+			}
+
+			eventbus.emit("contextmenu:chat", {
+				event,
+				channel: props.channel,
+				network: props.network,
+			});
+		};
+
 		return {
 			chat,
 			store,
 			onShowMoreClick,
 			loadMoreButton,
 			onCopy,
+			onChatContextMenu,
 			condensedMessages,
 			shouldDisplayDateMarker,
 			shouldDisplayUnreadMarker,

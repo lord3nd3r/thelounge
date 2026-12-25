@@ -1,23 +1,72 @@
 import socket from "../socket";
 import eventbus from "../eventbus";
-import type {ClientChan, ClientNetwork, ClientUser} from "../types";
+import type {ClientChan, ClientMessage, ClientNetwork, ClientUser} from "../types";
 import {switchToChannel} from "../router";
 import {TypedStore} from "../store";
 import useCloseChannel from "../hooks/use-close-channel";
 import {ChanType} from "../../../shared/types/chan";
 
+export const ALL_CONTEXT_MENU_SCOPES = [
+	"user",
+	"nicklist",
+	"channel",
+	"query",
+	"message",
+	"network",
+	"url",
+	"chat",
+] as const;
+
+export type CustomContextMenuScope = typeof ALL_CONTEXT_MENU_SCOPES[number];
+
+export type CustomContextMenuWhen = {
+	network?: string;
+	channel?: string;
+	nick?: string;
+	notSelf?: boolean;
+	selfOnly?: boolean;
+	requireOp?: boolean;
+	requireHalfOp?: boolean;
+	requireVoice?: boolean;
+	requireOper?: boolean;
+	hasUrl?: boolean;
+	hasText?: boolean;
+};
+
+export type CustomContextMenuEntry = {
+	scope?: CustomContextMenuScope;
+	type?: "item" | "separator" | "submenu";
+	label?: string;
+	icon?: string;
+	command?: string;
+	commands?: string[];
+	scriptId?: string;
+	scriptAction?: string;
+	items?: CustomContextMenuEntry[];
+	when?: CustomContextMenuWhen;
+};
+
 type BaseContextMenuItem = {
 	label: string;
-	type: string;
+	type: "item" | "submenu";
 	class: string;
+	icon?: string;
 };
 
 type ContextMenuItemWithAction = BaseContextMenuItem & {
+	type: "item";
 	action: () => void;
 };
 
 type ContextMenuItemWithLink = BaseContextMenuItem & {
+	type: "item";
 	link?: string;
+};
+
+export type ContextMenuSubmenuItem = BaseContextMenuItem & {
+	type: "submenu";
+	// eslint-disable-next-line no-use-before-define
+	items: ContextMenuItem[];
 };
 
 type ContextMenuDividerItem = {
@@ -27,19 +76,290 @@ type ContextMenuDividerItem = {
 export type ContextMenuItem =
 	| ContextMenuItemWithAction
 	| ContextMenuItemWithLink
+	| ContextMenuSubmenuItem
 	| ContextMenuDividerItem;
+
+const MAX_MENU_ITEMS = 50;
+const MAX_MENU_COMMANDS = 10;
+const MAX_SUBMENU_DEPTH = 3;
+const SAFE_ICON_REGEX = /^(?:fa-[a-z0-9-]+|context-menu-[a-z0-9-]+|[a-z0-9-]+)$/;
+
+export function sanitizeMenuIcon(icon: unknown): string | undefined {
+	if (typeof icon !== "string") {
+		return undefined;
+	}
+
+	const trimmed = icon.trim();
+
+	if (!trimmed || trimmed.length > 40 || !SAFE_ICON_REGEX.test(trimmed)) {
+		return undefined;
+	}
+
+	return trimmed;
+}
+
+function matchesGlobPattern(pattern: string | undefined, value: string | undefined): boolean {
+	if (!pattern || !pattern.trim()) {
+		return true;
+	}
+
+	if (!value) {
+		return false;
+	}
+
+	const normalizedPattern = pattern.trim().toLowerCase();
+	const normalizedValue = value.toLowerCase();
+
+	if (!normalizedPattern.includes("*")) {
+		return normalizedPattern === normalizedValue;
+	}
+
+	const escaped = normalizedPattern.replace(/[.+?^$()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+
+	try {
+		return new RegExp(`^${escaped}$`, "i").test(normalizedValue);
+	} catch {
+		return false;
+	}
+}
+
+type MenuEvalContext = {
+	values: Record<string, string>;
+	networkUuid?: string;
+	currentUserModes: string[];
+	isOper: boolean;
+	primaryScope: CustomContextMenuScope;
+};
+
+export function matchesMenuWhen(
+	when: CustomContextMenuWhen | undefined,
+	ctx: MenuEvalContext
+): boolean {
+	if (!when || typeof when !== "object") {
+		return true;
+	}
+
+	if (!matchesGlobPattern(when.network, ctx.values.network)) {
+		return false;
+	}
+
+	if (!matchesGlobPattern(when.channel, ctx.values.channel)) {
+		return false;
+	}
+
+	if (!matchesGlobPattern(when.nick, ctx.values.nick)) {
+		return false;
+	}
+
+	const isSelf =
+		Boolean(ctx.values.nick) &&
+		Boolean(ctx.values.me) &&
+		ctx.values.nick.toLowerCase() === ctx.values.me.toLowerCase();
+
+	if (when.notSelf && isSelf) {
+		return false;
+	}
+
+	if (when.selfOnly && !isSelf) {
+		return false;
+	}
+
+	const opModes = ["~", "&", "!", "@"];
+	const halfOpModes = ["%", ...opModes];
+	const voiceModes = ["+", ...halfOpModes];
+
+	if (when.requireOp && !ctx.currentUserModes.some((m) => opModes.includes(m))) {
+		return false;
+	}
+
+	if (when.requireHalfOp && !ctx.currentUserModes.some((m) => halfOpModes.includes(m))) {
+		return false;
+	}
+
+	if (when.requireVoice && !ctx.currentUserModes.some((m) => voiceModes.includes(m))) {
+		return false;
+	}
+
+	if (when.requireOper && !ctx.isOper) {
+		return false;
+	}
+
+	if (when.hasUrl && !ctx.values.url) {
+		return false;
+	}
+
+	if (when.hasText && !ctx.values.text) {
+		return false;
+	}
+
+	return true;
+}
+
+function interpolateTemplate(template: string, vars: Record<string, string>): string {
+	return template.replace(
+		/\{\{([a-zA-Z][\w-]*)\}\}/g,
+		(match, name: string) => vars[name] ?? match
+	);
+}
+
+function buildCustomMenuNodes(
+	entries: CustomContextMenuEntry[],
+	store: TypedStore,
+	vars: Record<string, string>,
+	ctx: MenuEvalContext,
+	depth: number
+): ContextMenuItem[] {
+	if (depth > MAX_SUBMENU_DEPTH || !Array.isArray(entries)) {
+		return [];
+	}
+
+	const out: ContextMenuItem[] = [];
+
+	for (const entry of entries.slice(0, MAX_MENU_ITEMS)) {
+		if (!entry || typeof entry !== "object") {
+			continue;
+		}
+
+		if (!matchesMenuWhen(entry.when, ctx)) {
+			continue;
+		}
+
+		const entryType = entry.type || "item";
+
+		if (entryType === "separator") {
+			out.push({type: "divider"});
+			continue;
+		}
+
+		if (typeof entry.label !== "string" || entry.label.trim().length === 0) {
+			continue;
+		}
+
+		const resolvedLabel = interpolateTemplate(entry.label, vars).slice(0, 80);
+
+		if (!resolvedLabel.trim()) {
+			continue;
+		}
+
+		const safeIcon = sanitizeMenuIcon(entry.icon);
+
+		if (entryType === "submenu") {
+			if (!Array.isArray(entry.items) || depth >= MAX_SUBMENU_DEPTH) {
+				continue;
+			}
+
+			const children = buildCustomMenuNodes(entry.items, store, vars, ctx, depth + 1);
+
+			if (children.length > 0) {
+				out.push({
+					label: resolvedLabel,
+					type: "submenu",
+					class: "custom-submenu",
+					icon: safeIcon,
+					items: children,
+				});
+			}
+
+			continue;
+		}
+
+		// Collect commands (multi-command or legacy single command)
+		const rawCommands: string[] = [];
+
+		if (Array.isArray(entry.commands)) {
+			for (const cmd of entry.commands.slice(0, MAX_MENU_COMMANDS)) {
+				if (typeof cmd === "string" && cmd.length <= 512 && !/[\r\n]/.test(cmd)) {
+					const expanded = interpolateTemplate(cmd, vars);
+
+					if (expanded.trim() && expanded.length <= 2048 && !/[\r\n]/.test(expanded)) {
+						rawCommands.push(expanded);
+					}
+				}
+			}
+		} else if (
+			typeof entry.command === "string" &&
+			entry.command.length <= 512 &&
+			!/[\r\n]/.test(entry.command)
+		) {
+			const expanded = interpolateTemplate(entry.command, vars);
+
+			if (expanded.trim() && expanded.length <= 2048 && !/[\r\n]/.test(expanded)) {
+				rawCommands.push(expanded);
+			}
+		}
+
+		const scriptAction =
+			typeof entry.scriptAction === "string" && entry.scriptAction.trim()
+				? interpolateTemplate(entry.scriptAction.trim(), vars).slice(0, 128)
+				: undefined;
+		const scriptId =
+			typeof entry.scriptId === "string" && entry.scriptId.trim()
+				? entry.scriptId.trim().slice(0, 128)
+				: undefined;
+
+		if (rawCommands.length === 0 && !scriptAction) {
+			continue;
+		}
+
+		out.push({
+			label: resolvedLabel,
+			type: "item",
+			class: scriptAction ? "custom-script" : "custom-command",
+			icon: safeIcon,
+			action() {
+				const active = store.state.activeChannel;
+
+				if (active && rawCommands.length > 0) {
+					for (const cmd of rawCommands) {
+						socket.emit("input", {
+							target: active.channel.id,
+							text: cmd.startsWith("/") ? cmd : `/${cmd}`,
+						});
+					}
+				}
+
+				if (scriptAction) {
+					socket.emit("scripts:invoke", {
+						scriptId,
+						action: scriptAction,
+						scope: ctx.primaryScope,
+						network: ctx.values.network,
+						networkUuid: ctx.networkUuid,
+						channel: ctx.values.channel,
+						nick: ctx.values.nick,
+						me: ctx.values.me,
+						text: ctx.values.text,
+						url: ctx.values.url,
+						msgid: ctx.values.msgid,
+					});
+				}
+			},
+		});
+	}
+
+	return out;
+}
 
 function appendCustomItems(
 	items: ContextMenuItem[],
 	store: TypedStore,
-	scope: "channel" | "user",
-	values: Record<string, string>
+	scopes: CustomContextMenuScope[],
+	values: Record<string, string>,
+	meta: {
+		networkUuid?: string;
+		currentUserModes?: string[];
+		isOper?: boolean;
+	} = {}
 ) {
 	try {
 		const rawEntries = store.state.settings.customContextMenus;
 		const rawVariables = store.state.settings.contextVariables;
 
-		if (rawEntries.length > 32_768 || rawVariables.length > 32_768) {
+		if (
+			typeof rawEntries !== "string" ||
+			rawEntries.length > 32_768 ||
+			(typeof rawVariables === "string" && rawVariables.length > 32_768)
+		) {
 			return;
 		}
 
@@ -60,54 +380,60 @@ function appendCustomItems(
 					typeof value === "string" &&
 					value.length <= 512
 				) {
-					vars[key] = value.replace(
-						/\{\{([a-zA-Z][\w-]*)\}\}/g,
-						(match, name) => builtins[name] ?? match
-					);
+					vars[key] = interpolateTemplate(value, builtins);
 				}
 			}
 		}
 
-		for (const entry of entries.slice(0, 50)) {
-			if (
-				!entry ||
-				entry.scope !== scope ||
-				typeof entry.label !== "string" ||
-				typeof entry.command !== "string" ||
-				entry.label.length > 80 ||
-				entry.command.length > 512 ||
-				/[\r\n]/.test(entry.command)
-			) {
-				continue;
-			}
+		const scopeSet = new Set<string>(scopes);
+		const matchingEntries = (entries as CustomContextMenuEntry[]).filter(
+			(entry) =>
+				entry && typeof entry === "object" && entry.scope && scopeSet.has(entry.scope)
+		);
 
-			const command = entry.command.replace(
-				/\{\{([a-zA-Z][\w-]*)\}\}/g,
-				(match, name) => vars[name] ?? match
-			);
+		if (matchingEntries.length === 0) {
+			return;
+		}
 
-			if (command.length > 2048 || /[\r\n]/.test(command)) {
-				continue;
-			}
+		const built = buildCustomMenuNodes(
+			matchingEntries,
+			store,
+			vars,
+			{
+				values: vars,
+				networkUuid: meta.networkUuid,
+				currentUserModes: meta.currentUserModes ?? [],
+				isOper: Boolean(meta.isOper),
+				primaryScope: scopes[0],
+			},
+			0
+		);
 
-			items.push({
-				label: entry.label,
-				type: "item",
-				class: "custom-command",
-				action() {
-					const active = store.state.activeChannel;
-
-					if (active) {
-						socket.emit("input", {
-							target: active.channel.id,
-							text: command.startsWith("/") ? command : `/${command}`,
-						});
-					}
-				},
-			});
+		if (built.length > 0) {
+			items.push(...built);
 		}
 	} catch {
 		// Ignore invalid customization data so the built-in menu remains available.
+	}
+}
+
+function getCurrentChannelUserModes(
+	channel: ClientChan | undefined,
+	network: ClientNetwork | undefined
+): string[] {
+	if (!channel || !network || !Array.isArray(channel.users)) {
+		return [];
+	}
+
+	const me = channel.users.find((u) => u.nick === network.nick);
+	return Array.isArray(me?.modes) ? me.modes : [];
+}
+
+function copyTextToClipboard(text: string) {
+	if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+		void navigator.clipboard.writeText(text).catch(() => {
+			// Ignore clipboard permission errors
+		});
 	}
 }
 
@@ -144,7 +470,6 @@ export function generateChannelContextMenu(
 		},
 	];
 
-	// Add menu items for lobbies
 	if (channel.type === ChanType.LOBBY) {
 		items = [
 			...items,
@@ -204,7 +529,6 @@ export function generateChannelContextMenu(
 		];
 	}
 
-	// Add menu items for channels
 	if (channel.type === ChanType.CHANNEL) {
 		items.push({
 			label: "Edit topic",
@@ -228,7 +552,6 @@ export function generateChannelContextMenu(
 		});
 	}
 
-	// Add menu items for queries
 	if (channel.type === ChanType.QUERY) {
 		items.push(
 			{
@@ -290,7 +613,6 @@ export function generateChannelContextMenu(
 		query: "conversation",
 	};
 
-	// We don't allow the muting of ChanType.SPECIAL channels
 	const mutableChanTypes = Object.keys(humanFriendlyChanTypeMap);
 
 	if (mutableChanTypes.includes(channel.type)) {
@@ -309,7 +631,6 @@ export function generateChannelContextMenu(
 		});
 	}
 
-	// Add close menu item
 	items.push({
 		label: closeMap[channel.type],
 		type: "item",
@@ -319,12 +640,30 @@ export function generateChannelContextMenu(
 		},
 	});
 
-	appendCustomItems(items, store, "channel", {
-		channel: channel.name,
-		network: network.name,
-		nick: network.nick,
-		target: channel.name,
-	});
+	const scopes: CustomContextMenuScope[] =
+		channel.type === ChanType.LOBBY
+			? ["network", "channel"]
+			: channel.type === ChanType.QUERY
+			? ["query", "channel"]
+			: ["channel"];
+
+	appendCustomItems(
+		items,
+		store,
+		scopes,
+		{
+			channel: channel.name,
+			network: network.name,
+			nick: channel.type === ChanType.QUERY ? channel.name : network.nick,
+			me: network.nick,
+			target: channel.name,
+			host: (network as any).host || "",
+		},
+		{
+			networkUuid: network.uuid,
+			currentUserModes: getCurrentChannelUserModes(channel, network),
+		}
+	);
 	return items;
 }
 
@@ -378,7 +717,8 @@ export function generateUserContextMenu(
 	store: TypedStore,
 	channel: ClientChan,
 	network: ClientNetwork,
-	user: Pick<ClientUser, "nick" | "modes">
+	user: Pick<ClientUser, "nick" | "modes">,
+	options: {fromNicklist?: boolean} = {}
 ): ContextMenuItem[] {
 	const currentChannelUser: ClientUser | Record<string, never> = channel
 		? channel.users.find((u) => u.nick === network.nick) || {}
@@ -443,128 +783,289 @@ export function generateUserContextMenu(
 		},
 	];
 
-	// Bail because we're in a query or we don't have a special mode.
-	if (!currentChannelUser.modes || currentChannelUser.modes.length < 1) {
-		appendCustomItems(items, store, "user", {
-			channel: channel.name,
-			network: network.name,
-			nick: user.nick,
-			target: user.nick,
+	if (
+		currentChannelUser.modes &&
+		currentChannelUser.modes.some((mode) => ["~", "&", "!", "@", "%"].includes(mode))
+	) {
+		items.push({
+			label: "Kick",
+			type: "item",
+			class: "action-kick",
+			action() {
+				socket.emit("input", {
+					target: channel.id,
+					text: "/kick " + user.nick,
+				});
+			},
 		});
-		return items;
 	}
 
-	// Names of the standard modes we are able to change
-	const modeCharToName = {
-		"~": "owner",
-		"&": "admin",
-		"@": "operator",
-		"%": "half-op",
-		"+": "voice",
-	};
-
-	// Labels for the mode changes.  For example .rev({mode: "a", symbol: "&"}) => 'Revoke admin (-a)'
-	const modeTextTemplate = {
-		revoke(m: {symbol: string; mode: string}) {
-			const name = modeCharToName[m.symbol];
-
-			if (typeof name !== "string") {
-				return "";
-			}
-
-			const res = name ? `Revoke ${name} (-${m.mode})` : `Mode -${m.mode}`;
-			return res;
-		},
-		give(m: {symbol: string; mode: string}) {
-			const name = modeCharToName[m.symbol];
-
-			if (typeof name !== "string") {
-				return "";
-			}
-
-			const res = name ? `Give ${name} (+${m.mode})` : `Mode +${m.mode}`;
-			return res;
-		},
-	};
-
-	const networkModeSymbols = network.serverOptions.PREFIX.symbols;
-
-	/**
-	 * Determine whether the prefix of mode p1 has access to perform actions on p2.
-	 *
-	 * EXAMPLE:
-	 *    compare('@', '@') => true
-	 *    compare('&', '@') => true
-	 *    compare('+', '~') => false
-	 * @param {string} p1 The mode performing an action
-	 * @param {string} p2 The target mode
-	 *
-	 * @return {boolean} whether p1 can perform an action on p2
-	 */
-	function compare(p1: string, p2: string): boolean {
-		// The modes ~ and @ can perform actions on their own mode.  The others on modes below.
-		return "~@".indexOf(p1) > -1
-			? networkModeSymbols.indexOf(p1) <= networkModeSymbols.indexOf(p2)
-			: networkModeSymbols.indexOf(p1) < networkModeSymbols.indexOf(p2);
-	}
-
-	network.serverOptions.PREFIX.prefix.forEach((mode) => {
-		if (!compare(currentChannelUser.modes[0], mode.symbol)) {
-			// Our highest mode is below the current mode.  Bail.
-			return;
-		}
-
-		if (!user.modes.includes(mode.symbol)) {
-			// The target doesn't already have this mode, therefore we can set it.
+	if (
+		currentChannelUser.modes &&
+		currentChannelUser.modes.some((mode) => ["~", "&", "!", "@"].includes(mode))
+	) {
+		if (user.modes.includes("@")) {
 			items.push({
-				label: modeTextTemplate.give(mode),
+				label: "Revoke operator (-o)",
 				type: "item",
 				class: "action-set-mode",
 				action() {
 					socket.emit("input", {
 						target: channel.id,
-						text: "/mode +" + mode.mode + " " + user.nick,
+						text: "/deop " + user.nick,
 					});
 				},
 			});
 		} else {
 			items.push({
-				label: modeTextTemplate.revoke(mode),
+				label: "Give operator (+o)",
 				type: "item",
-				class: "action-revoke-mode",
+				class: "action-set-mode",
 				action() {
 					socket.emit("input", {
 						target: channel.id,
-						text: "/mode -" + mode.mode + " " + user.nick,
-					});
-				},
-			});
-		}
-	});
-
-	// Determine if we are half-op or op depending on the network modes so we can kick.
-	if (!compare(networkModeSymbols.indexOf("%") > -1 ? "%" : "@", currentChannelUser.modes[0])) {
-		// Check if the target user has no mode or a mode lower than ours.
-		if (user.modes.length === 0 || compare(currentChannelUser.modes[0], user.modes[0])) {
-			items.push({
-				label: "Kick",
-				type: "item",
-				class: "action-kick",
-				action() {
-					socket.emit("input", {
-						target: channel.id,
-						text: "/kick " + user.nick,
+						text: "/op " + user.nick,
 					});
 				},
 			});
 		}
 	}
 
-	appendCustomItems(items, store, "user", {
-		channel: channel.name,
-		network: network.name,
-		nick: user.nick,
-		target: user.nick,
-	});
+	if (
+		currentChannelUser.modes &&
+		currentChannelUser.modes.some((mode) => ["~", "&", "!", "@", "%"].includes(mode))
+	) {
+		if (user.modes.includes("+")) {
+			items.push({
+				label: "Revoke voice (-v)",
+				type: "item",
+				class: "action-set-mode",
+				action() {
+					socket.emit("input", {
+						target: channel.id,
+						text: "/devoice " + user.nick,
+					});
+				},
+			});
+		} else {
+			items.push({
+				label: "Give voice (+v)",
+				type: "item",
+				class: "action-set-mode",
+				action() {
+					socket.emit("input", {
+						target: channel.id,
+						text: "/voice " + user.nick,
+					});
+				},
+			});
+		}
+	}
+
+	const scopes: CustomContextMenuScope[] = options.fromNicklist ? ["nicklist", "user"] : ["user"];
+
+	appendCustomItems(
+		items,
+		store,
+		scopes,
+		{
+			nick: user.nick,
+			me: network.nick,
+			channel: channel.name,
+			network: network.name,
+			target: user.nick,
+			host: (network as any).host || "",
+		},
+		{
+			networkUuid: network.uuid,
+			currentUserModes: currentChannelUser.modes || [],
+		}
+	);
+
+	return items;
+}
+
+export function generateMessageContextMenu(
+	store: TypedStore,
+	channel: ClientChan,
+	network: ClientNetwork,
+	message: Pick<ClientMessage, "id" | "text" | "from" | "msgid">,
+	options: {url?: string} = {}
+): ContextMenuItem[] {
+	const items: ContextMenuItem[] = [];
+
+	if (options.url) {
+		const targetUrl = options.url;
+		items.push(
+			{
+				label: "Open URL in new tab",
+				type: "item",
+				class: "action-open-url",
+				action() {
+					window.open(targetUrl, "_blank", "noopener,noreferrer");
+				},
+			},
+			{
+				label: "Copy URL",
+				type: "item",
+				class: "action-copy-url",
+				action() {
+					copyTextToClipboard(targetUrl);
+				},
+			},
+			{type: "divider"}
+		);
+	}
+
+	if (message.text) {
+		items.push({
+			label: "Copy message text",
+			type: "item",
+			class: "action-copy-message",
+			action() {
+				copyTextToClipboard(message.text || "");
+			},
+		});
+	}
+
+	const scopes: CustomContextMenuScope[] = options.url ? ["url", "message"] : ["message"];
+
+	appendCustomItems(
+		items,
+		store,
+		scopes,
+		{
+			nick: message.from?.nick || "",
+			me: network.nick,
+			channel: channel.name,
+			network: network.name,
+			target: channel.name,
+			text: message.text || "",
+			msgid: message.msgid || "",
+			url: options.url || "",
+			host: (network as any).host || "",
+		},
+		{
+			networkUuid: network.uuid,
+			currentUserModes: getCurrentChannelUserModes(channel, network),
+		}
+	);
+
+	return items;
+}
+
+export function generateUrlContextMenu(
+	store: TypedStore,
+	channel: ClientChan,
+	network: ClientNetwork,
+	url: string,
+	message?: Pick<ClientMessage, "id" | "text" | "from" | "msgid">
+): ContextMenuItem[] {
+	const items: ContextMenuItem[] = [
+		{
+			label: "Open URL in new tab",
+			type: "item",
+			class: "action-open-url",
+			action() {
+				window.open(url, "_blank", "noopener,noreferrer");
+			},
+		},
+		{
+			label: "Copy URL",
+			type: "item",
+			class: "action-copy-url",
+			action() {
+				copyTextToClipboard(url);
+			},
+		},
+	];
+
+	appendCustomItems(
+		items,
+		store,
+		["url"],
+		{
+			nick: message?.from?.nick || "",
+			me: network.nick,
+			channel: channel.name,
+			network: network.name,
+			target: channel.name,
+			text: message?.text || "",
+			msgid: message?.msgid || "",
+			url,
+			host: (network as any).host || "",
+		},
+		{
+			networkUuid: network.uuid,
+			currentUserModes: getCurrentChannelUserModes(channel, network),
+		}
+	);
+
+	return items;
+}
+
+export function generateChatContextMenu(
+	store: TypedStore,
+	channel: ClientChan,
+	network: ClientNetwork
+): ContextMenuItem[] {
+	const items: ContextMenuItem[] = [];
+
+	if (channel.type === ChanType.CHANNEL) {
+		items.push({
+			label: "Edit topic",
+			type: "item",
+			class: "edit",
+			action() {
+				channel.editTopic = true;
+			},
+		});
+	}
+
+	if (channel.type === ChanType.CHANNEL || channel.type === ChanType.QUERY) {
+		items.push({
+			label: "Clear history",
+			type: "item",
+			class: "clear-history",
+			action() {
+				eventbus.emit(
+					"confirm-dialog",
+					{
+						title: "Clear history",
+						text: `Are you sure you want to clear history for ${channel.name}? This cannot be undone.`,
+						button: "Clear history",
+					},
+					(result) => {
+						if (!result) {
+							return;
+						}
+
+						socket.emit("history:clear", {
+							target: channel.id,
+						});
+					}
+				);
+			},
+		});
+	}
+
+	appendCustomItems(
+		items,
+		store,
+		["chat"],
+		{
+			nick: network.nick,
+			me: network.nick,
+			channel: channel.name,
+			network: network.name,
+			target: channel.name,
+			host: (network as any).host || "",
+		},
+		{
+			networkUuid: network.uuid,
+			currentUserModes: getCurrentChannelUserModes(channel, network),
+		}
+	);
+
 	return items;
 }

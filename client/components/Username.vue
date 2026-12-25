@@ -46,6 +46,7 @@ export default defineComponent({
 		channel: {type: Object as PropType<ClientChan>, required: false},
 		network: {type: Object as PropType<ClientNetwork>, required: false},
 		includeStatusIcon: Boolean,
+		fromNicklist: Boolean,
 		html: String,
 	},
 	setup(props) {
@@ -75,6 +76,7 @@ export default defineComponent({
 				user: props.user,
 				network: props.network,
 				channel: props.channel,
+				fromNicklist: props.fromNicklist,
 			});
 		};
 

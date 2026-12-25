@@ -9,11 +9,11 @@
 		@keydown.exact.down.prevent="navigateMenu(1)"
 		@keydown.exact.tab.prevent="navigateMenu(1)"
 		@keydown.shift.tab.prevent="navigateMenu(-1)"
+		@keydown.escape.prevent="close"
 	>
-		<ul
-			id="context-menu"
+		<div
 			ref="contextMenu"
-			role="menu"
+			class="context-menu-root-wrapper"
 			:style="{
 				top: style.top + 'px',
 				left: style.left + 'px',
@@ -23,23 +23,14 @@
 			@mouseleave="activeItem = -1"
 			@keydown.enter.prevent="clickActiveItem"
 		>
-			<!-- TODO: type -->
-			<template v-for="(item, id) of (items as any)" :key="item.name">
-				<li
-					:id="`context-menu-item-${id}`"
-					:class="[
-						'context-menu-' + item.type,
-						item.class ? 'context-menu-' + item.class : null,
-						{active: id === activeItem},
-					]"
-					role="menuitem"
-					@mouseenter="hoverItem(id)"
-					@click="clickItem(item)"
-				>
-					{{ item.label }}
-				</li>
-			</template>
-		</ul>
+			<ContextMenuList
+				:items="items"
+				:depth="0"
+				:active-item="activeItem"
+				@hover="hoverItem"
+				@select="clickItem"
+			/>
+		</div>
 	</div>
 </template>
 
@@ -48,6 +39,9 @@ import {
 	generateUserContextMenu,
 	generateChannelContextMenu,
 	generateInlineChannelContextMenu,
+	generateMessageContextMenu,
+	generateUrlContextMenu,
+	generateChatContextMenu,
 	ContextMenuItem,
 } from "../js/helpers/contextMenu";
 import eventbus from "../js/eventbus";
@@ -55,9 +49,13 @@ import {defineComponent, nextTick, onMounted, onUnmounted, PropType, ref} from "
 import {ClientChan, ClientMessage, ClientNetwork, ClientUser} from "../js/types";
 import {useStore} from "../js/store";
 import {useRouter} from "vue-router";
+import ContextMenuList from "./ContextMenuList.vue";
 
 export default defineComponent({
 	name: "ContextMenu",
+	components: {
+		ContextMenuList,
+	},
 	props: {
 		message: {
 			required: false,
@@ -71,7 +69,7 @@ export default defineComponent({
 		const isOpen = ref(false);
 		const passthrough = ref(false);
 
-		const contextMenu = ref<HTMLUListElement | null>();
+		const contextMenu = ref<HTMLElement | null>();
 		const previousActiveElement = ref<HTMLElement | null>();
 		const items = ref<ContextMenuItem[]>([]);
 		const activeItem = ref(-1);
@@ -112,24 +110,28 @@ export default defineComponent({
 				return;
 			}
 
-			const menuWidth = contextMenu.value?.offsetWidth;
-			const menuHeight = contextMenu.value?.offsetHeight;
+			const menuEl = contextMenu.value.querySelector("#context-menu") as HTMLElement | null;
+			const menuWidth = menuEl?.offsetWidth || contextMenu.value.offsetWidth;
+			const menuHeight = menuEl?.offsetHeight || contextMenu.value.offsetHeight;
 
 			if (element && element.classList.contains("menu")) {
 				return {
-					left: element.getBoundingClientRect().left - (menuWidth - element.offsetWidth),
-					top: element.getBoundingClientRect().top + element.offsetHeight,
+					left: Math.max(
+						4,
+						element.getBoundingClientRect().left - (menuWidth - element.offsetWidth)
+					),
+					top: Math.max(4, element.getBoundingClientRect().top + element.offsetHeight),
 				};
 			}
 
 			const offset = {left: event.pageX, top: event.pageY};
 
 			if (window.innerWidth - offset.left < menuWidth) {
-				offset.left = window.innerWidth - menuWidth;
+				offset.left = Math.max(4, window.innerWidth - menuWidth - 4);
 			}
 
 			if (window.innerHeight - offset.top < menuHeight) {
-				offset.top = window.innerHeight - menuHeight;
+				offset.top = Math.max(4, window.innerHeight - menuHeight - 4);
 			}
 
 			return offset;
@@ -140,6 +142,10 @@ export default defineComponent({
 		};
 
 		const clickItem = (item: ContextMenuItem) => {
+			if (item.type === "submenu" || item.type === "divider") {
+				return;
+			}
+
 			close();
 
 			if ("action" in item && item.action) {
@@ -159,6 +165,10 @@ export default defineComponent({
 		};
 
 		const open = (event: MouseEvent, newItems: ContextMenuItem[]) => {
+			if (!newItems || newItems.length === 0) {
+				return;
+			}
+
 			event.preventDefault();
 
 			previousActiveElement.value = document.activeElement as HTMLElement;
@@ -166,7 +176,6 @@ export default defineComponent({
 			activeItem.value = 0;
 			isOpen.value = true;
 
-			// Position the menu and set the focus on the first item after it's size has updated
 			nextTick(() => {
 				const pos = positionContextMenu(event);
 
@@ -189,8 +198,6 @@ export default defineComponent({
 			network: ClientNetwork;
 		}) => {
 			if (data.event.type === "contextmenu") {
-				// Pass through all pointer events to allow the network list's
-				// dragging events to continue triggering.
 				passthrough.value = true;
 				document.body.addEventListener("pointerup", enablePointerEvents, {
 					passive: true,
@@ -211,6 +218,7 @@ export default defineComponent({
 		const openUserContextMenu = (data: {
 			user: Pick<ClientUser, "nick" | "modes">;
 			event: MouseEvent;
+			fromNicklist?: boolean;
 		}) => {
 			const {network, channel} = store.state.activeChannel;
 
@@ -221,19 +229,61 @@ export default defineComponent({
 				channel.users.find((u) => u.nick === data.user.nick) || {
 					nick: data.user.nick,
 					modes: [],
-				}
+				},
+				{fromNicklist: Boolean(data.fromNicklist)}
 			);
+			open(data.event, newItems);
+		};
+
+		const openMessageContextMenu = (data: {
+			event: MouseEvent;
+			channel: ClientChan;
+			network: ClientNetwork;
+			message: ClientMessage;
+			url?: string;
+		}) => {
+			const newItems = generateMessageContextMenu(
+				store,
+				data.channel,
+				data.network,
+				data.message,
+				{url: data.url}
+			);
+			open(data.event, newItems);
+		};
+
+		const openUrlContextMenu = (data: {
+			event: MouseEvent;
+			channel: ClientChan;
+			network: ClientNetwork;
+			url: string;
+			message?: ClientMessage;
+		}) => {
+			const newItems = generateUrlContextMenu(
+				store,
+				data.channel,
+				data.network,
+				data.url,
+				data.message
+			);
+			open(data.event, newItems);
+		};
+
+		const openChatContextMenu = (data: {
+			event: MouseEvent;
+			channel: ClientChan;
+			network: ClientNetwork;
+		}) => {
+			const newItems = generateChatContextMenu(store, data.channel, data.network);
 			open(data.event, newItems);
 		};
 
 		const navigateMenu = (direction: number) => {
 			let currentIndex = activeItem.value;
-
 			currentIndex += direction;
 
 			const nextItem = items.value[currentIndex];
 
-			// If the next item we would select is a divider, skip over it
 			if (nextItem && "type" in nextItem && nextItem.type === "divider") {
 				currentIndex += direction;
 			}
@@ -255,6 +305,9 @@ export default defineComponent({
 			eventbus.on("contextmenu:user", openUserContextMenu);
 			eventbus.on("contextmenu:channel", openChannelContextMenu);
 			eventbus.on("contextmenu:inline-channel", openInlineChannelContextMenu);
+			eventbus.on("contextmenu:message", openMessageContextMenu);
+			eventbus.on("contextmenu:url", openUrlContextMenu);
+			eventbus.on("contextmenu:chat", openChatContextMenu);
 		});
 
 		onUnmounted(() => {
@@ -263,6 +316,9 @@ export default defineComponent({
 			eventbus.off("contextmenu:user", openUserContextMenu);
 			eventbus.off("contextmenu:channel", openChannelContextMenu);
 			eventbus.off("contextmenu:inline-channel", openInlineChannelContextMenu);
+			eventbus.off("contextmenu:message", openMessageContextMenu);
+			eventbus.off("contextmenu:url", openUrlContextMenu);
+			eventbus.off("contextmenu:chat", openChatContextMenu);
 
 			close();
 		});

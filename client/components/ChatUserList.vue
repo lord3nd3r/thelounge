@@ -39,6 +39,7 @@
 						:user="user.original"
 						:html="user.string"
 						:include-status-icon="showStatusIndicators"
+						:from-nicklist="true"
 					/>
 				</template>
 				<template v-else>
@@ -49,6 +50,7 @@
 						:active="user === activeUser"
 						:user="user"
 						:include-status-icon="showStatusIndicators"
+						:from-nicklist="true"
 					/>
 				</template>
 			</div>

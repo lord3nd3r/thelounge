@@ -9,6 +9,7 @@ import fuzzy from "fuzzy";
 import emojiMap from "./helpers/simplemap.json";
 import {store} from "./store";
 import {ChanType} from "../../shared/types/chan";
+import {getCustomAliasCommands} from "./helpers/customAliases";
 
 export default enableAutocomplete;
 
@@ -316,6 +317,19 @@ function getCommands() {
 
 	if (!store.state.settings.searchEnabled) {
 		cmds = cmds.filter((c) => c !== "/search");
+	}
+
+	const active = store.state.activeChannel;
+	const customAliases = getCustomAliasCommands(
+		store.state.settings.customAliases,
+		active?.network.name,
+		active?.channel.name
+	);
+
+	for (const aliasCmd of customAliases) {
+		if (!cmds.includes(aliasCmd)) {
+			cmds.push(aliasCmd);
+		}
 	}
 
 	return cmds;
