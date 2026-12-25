@@ -575,11 +575,24 @@
 	padding: 0 6px;
 	min-width: 180px;
 	font-size: 14px;
-	background-color: #fff;
-	box-shadow: 0 3px 12px rgb(0 0 0 / 15%);
-	border: 1px solid rgb(0 0 0 / 15%);
+
+	/* Mirror the live, theme-styled #context-menu (see ContextMenu.vue, which copies its
+	   computed colors into --lounge-ctx-* on the menu root). Fallbacks cover themes that
+	   only redefine the base variables, then the stock light palette. */
+	background-color: var(--lounge-ctx-bg, var(--window-bg-color, #fff));
+	color: var(--lounge-ctx-color, var(--body-color, #333));
+	box-shadow: var(--lounge-ctx-shadow, 0 3px 12px rgb(0 0 0 / 15%));
+	border: 1px solid var(--lounge-ctx-border, rgb(0 0 0 / 15%));
 	border-radius: 5px;
 	z-index: 1010;
+}
+
+.context-menu-submenu .context-menu-item {
+	color: var(--lounge-ctx-color, inherit);
+}
+
+.context-menu-submenu .context-menu-divider {
+	background-color: var(--lounge-ctx-divider, rgb(128 128 128 / 30%));
 }
 
 .context-menu-submenu.flip-left {
@@ -612,7 +625,7 @@
 }
 
 .scripts-modal-dialog {
-	background: var(--window-bg-color);
+	background: var(--window-bg-color, var(--body-bg-color));
 	color: var(--body-color);
 	border-radius: 8px;
 	box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
@@ -627,7 +640,7 @@
 	position: fixed;
 	right: 16px;
 	bottom: 16px;
-	background: var(--window-bg-color);
+	background: var(--window-bg-color, var(--body-bg-color));
 	color: var(--body-color);
 	border: 1px solid rgb(128 128 128 / 30%);
 	border-radius: 8px;

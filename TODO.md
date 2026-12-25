@@ -1,6 +1,6 @@
 # The Lounge — Modern IRC Client Fork Development Roadmap & Status
 
-Branch: `dev/local-development` (local only — do not push upstream without authorization).
+Branch: `dev/local-development`, published to the fork [lord3nd3r/thelounge](https://github.com/lord3nd3r/thelounge) (`master` and `dev/local-development`). Never push to upstream `thelounge/thelounge` without authorization.
 
 ## Phase 1 — Foundation
 
@@ -49,3 +49,12 @@ Branch: `dev/local-development` (local only — do not push upstream without aut
 - [ ] Browser menu ergonomics and Windows/macOS cross-platform verification.
 - [ ] Reverse-proxy header/WebSocket deployment review.
 - [x] Full security audit (`securityAndIsolationTest.ts`, SSRF trailing-dot & prototype-key hardening), existing plugin compatibility (`pluginCompatibilityTest.ts`), stability/stress tests (`stabilityTest.ts`), user/developer docs (`docs/scripting-guide.md`, `docs/release-and-upgrade.md`, `docs/mirc-hexchat-compatibility.md`), and starter example scripts.
+
+## Post-Release Follow-ups (Deployed)
+
+- [x] Built-in **Oper** / **OperServ** right-click submenus for nicknames, channels, and networks (Oper WHOIS, WHOWAS, Kill, K/G/Z-Line, Shun, SAJOIN/SAPART/SANICK, OperServ INFO/SESSION/AKILL/KILL/SVSNICK/MODE/KICK/CLEAR/GLOBAL) with confirmation prompts and command preview; per-network oper tracking (`381`, `221`, self `+o`/`-o`); `operMenuMode` setting (`auto`/`always`/`never`); `when.isOper` popup condition and Oper/OperServ preset in **Popups** (`bdb80bfa`).
+- [x] Raw oper WHOIS IP extraction across `338`/`378`/`320`/`340`/`616`/`311` formats, keeping both IPs when `338` and `378` arrive together (`bdb80bfa`).
+- [x] Active-window WHOIS/WHOWAS (`whoisInActiveWindow`, default on) (`bdb80bfa`).
+- [x] Theme support for nested context submenus and the oper confirmation prompt: submenus copy the live computed colors of the themed `#context-menu` (fixes white Oper/OperServ submenus on third-party dark themes such as `thelounge-theme-amoled-fix`), and the prompt mirrors the chat window colors.
+- [x] Documentation for the fork: `README.md` Fork Highlights, Oper/WHOIS sections in `docs/scripting-guide.md` and the in-app **Scripts -> API & Examples** tab.
+- [x] Live deployment of the custom build to `snek.3nd3r.net` (`/opt/thelounge-custom`, `https://lounge.3nd3r.net`), with the official 4.5.2 `.deb` kept for rollback.

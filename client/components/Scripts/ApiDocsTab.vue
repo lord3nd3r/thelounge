@@ -1,5 +1,45 @@
 <template>
 	<div class="scripts-panel">
+		<h3>IRC Operator Menus &amp; WHOIS</h3>
+		<div class="api-docs-section">
+			<ul>
+				<li>
+					Right-clicking a nickname, channel, or network shows a built-in
+					<strong>Oper</strong> submenu (Oper WHOIS, WHOWAS, Kill, K-Line / G-Line /
+					Z-Line / Shun, SAJOIN / SAPART / SANICK, and OperServ INFO, SESSION, AKILL,
+					KILL, SVSNICK, MODE, KICK, CLEAR, GLOBAL). Destructive actions ask for
+					confirmation and show a command preview first.
+				</li>
+				<li>
+					<strong
+						>Settings -&gt; General -&gt; WHOIS &amp; IRC Operator -&gt; Oper
+						right-click menu</strong
+					>
+					(<code>operMenuMode</code>): <code>auto</code> shows it only while you are
+					opered on that network (default), <code>always</code> always shows it (useful
+					behind ZNC), and <code>never</code> hides it.
+				</li>
+				<li>
+					Custom popup entries can use the <code>when.isOper</code> condition:
+					<code>true</code> shows the entry only when the Oper menu is shown,
+					<code>false</code> only when it is not. Use
+					<strong>Popups -&gt; Load Oper / OperServ Preset</strong> for editable oper-only
+					starter entries.
+				</li>
+				<li>
+					Oper WHOIS replies are parsed from raw <code>338</code>, <code>378</code>,
+					<code>320</code>, <code>340</code>, <code>616</code>, and
+					<code>311</code> lines, so IPv4/IPv6 addresses are shown across IRCd formats,
+					including when both <code>338</code> and <code>378</code> are sent.
+				</li>
+				<li>
+					<code>/whois</code> and <code>/whowas</code> results appear in the active
+					window. Turn off <strong>Show WHOIS replies in the active window</strong>
+					(<code>whoisInActiveWindow</code>) to open a query window instead.
+				</li>
+			</ul>
+		</div>
+
 		<h3>Starter Script Examples</h3>
 		<p class="scripts-muted">
 			Load any starter example directly into the Script Editor to customize and save.

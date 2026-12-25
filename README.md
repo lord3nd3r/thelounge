@@ -48,6 +48,29 @@ To learn more about configuration, usage and features of The Lounge, take a look
 
 The Lounge is the official and community-managed fork of [Shout](https://github.com/erming/shout), by [Mattias Erming](https://github.com/erming).
 
+## Fork Highlights
+
+This repository is a fork of [thelounge/thelounge](https://github.com/thelounge/thelounge) that turns The Lounge into a more customizable, mIRC/HexChat-inspired IRC client while keeping upstream mergeability, multi-user security, and compatibility with existing plugins and themes. It adds:
+
+- **Isolated native scripting engine.** Per-user, per-script QuickJS (WASM) sandboxes with memory/CPU limits, a frozen `lounge` API, and a least-privilege permission model (`irc:send`, `irc:command`, `irc:raw`, `timers`, `storage`, `events:raw`, `scripts:ipc`, `ui:dialogs`, `net:http`). Scripts and timers keep running server-side while your browser is closed.
+- **Built-in Script Editor & Add-on Manager.** `/scripts` provides a CodeMirror editor, validation, permission management, persistent variables, timers, console/audit logs, an emergency stop, and import/export.
+- **Extensible right-click menus & aliases.** Declarative context menus across 8 scopes (`user`, `nicklist`, `channel`, `query`, `message`, `network`, `url`, `chat`) with nested submenus, separators, icons, and `when` conditions, plus scoped multi-command aliases with `$1`-`$9`, `$*`, `{{context}}` variables, and `/` autocomplete.
+- **Declarative custom dialogs.** Safe JSON dialog schemas (modals, panels, toasts) with no raw HTML.
+- **mIRC/HexChat compatibility.** `.mrc`/`.ini` importer and translator for aliases, popup menus, and remotes.
+- **SSRF-safe HTTP.** Permission-gated `lounge.http` for HTTPS webhooks with private-address blocking, size caps, and rate limits.
+- **Quality-of-life customizations.** Custom toolbar buttons, keyboard shortcuts, and ReDoS-safe regex highlight/notification rules (**Scripts -> Shortcuts & QoL**).
+- **Built-in Oper & OperServ right-click menus.** Shown automatically when you are opered (or always/never via **Settings -> General -> WHOIS & IRC Operator**), with confirmation prompts for destructive actions.
+- **Oper WHOIS IP display.** Parses raw `338`/`378`/`320`/`340`/`616`/`311` replies across IRCd formats so oper-only IP addresses are shown.
+- **Active-window WHOIS.** `/whois` and `/whowas` results appear in the current window instead of opening a query (toggleable).
+- **Theme-aware menus.** Nested submenus and the oper confirmation prompt follow the active theme, including third-party dark themes.
+
+Documentation:
+
+- [Scripting & customization user guide](docs/scripting-guide.md)
+- [Scripting architecture](docs/scripting-architecture.md)
+- [mIRC/HexChat compatibility](docs/mirc-hexchat-compatibility.md)
+- [Release, deployment & upgrade guide](docs/release-and-upgrade.md)
+
 ## Installation and usage
 
 The Lounge requires latest [Node.js](https://nodejs.org/) LTS version or more recent.

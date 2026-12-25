@@ -1,7 +1,7 @@
 # Resume Checkpoint
 
-- Branch: `dev/local-development` (strictly local — not pushed)
-- Last verified date: 2026-12-24
+- Branch: `dev/local-development`, pushed to fork `lord3nd3r/thelounge` (`master` and `dev/local-development`); never push to upstream `origin`
+- Last verified date: 2026-12-25
 - Node / Yarn: Node `v22.23.2`, `corepack yarn@1.22.22`
 
 ## Latest Milestone Completed: Phase 6 — Security Audit, Compatibility, Stability & Release Docs
@@ -30,3 +30,10 @@
 1. Live IRCd oper WHOIS (numeric 338/378 IPv4/IPv6) verification with an authorized oper account.
 2. External-fetch Vitest files (`test/plugins/storage.ts` and `test/plugins/link.ts`) in an environment where their external test targets respond.
 3. Cross-platform browser/mobile ergonomics & live reverse-proxy WebSocket verification.
+
+## Later Updates (2026-12-25)
+
+- Deployed the custom build live to `snek.3nd3r.net` at `/opt/thelounge-custom` behind `https://lounge.3nd3r.net` (systemd drop-in; official `.deb` in `/usr/lib/thelounge` kept for rollback; backup `/home/ender/backups/thelounge-etc-2026-12-25.tar.gz`).
+- `bdb80bfa`: built-in Oper/OperServ right-click menus with confirmation prompts, `operMenuMode` (`auto`/`always`/`never`), `when.isOper` and the Popups Oper/OperServ preset, raw oper WHOIS IP extraction (`338`/`378`/`320`/`340`/`616`/`311`, dual 338+378), and active-window WHOIS/WHOWAS (`whoisInActiveWindow`).
+- Theme fix: nested context submenus (`.context-menu-submenu`) had a hardcoded `background-color: #fff`, and installed themes only style `#context-menu`. `ContextMenu.vue` now copies the themed root menu's computed background, item color, border, shadow, and divider color into `--lounge-ctx-*` custom properties that submenus use. `OperActionModal.vue` mirrors the computed chat window background/color and no longer uses `rgba()` notation.
+- Docs: `README.md` Fork Highlights; Oper/OperServ, `when.isOper`, WHOIS IP, and active-window WHOIS sections in `docs/scripting-guide.md` and `client/components/Scripts/ApiDocsTab.vue`.

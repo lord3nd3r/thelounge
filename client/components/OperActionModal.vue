@@ -1,5 +1,5 @@
 <template>
-	<div v-if="request" id="oper-action-overlay" class="opened" @click.self="close">
+	<div v-if="request" id="oper-action-overlay" ref="overlay" class="opened" @click.self="close">
 		<form
 			id="oper-action-dialog"
 			role="dialog"
@@ -75,7 +75,7 @@
 #oper-action-overlay {
 	position: fixed;
 	inset: 0;
-	background: rgba(0, 0, 0, 0.65);
+	background: rgb(0 0 0 / 65%);
 	z-index: 30;
 	display: flex;
 	align-items: center;
@@ -84,12 +84,15 @@
 }
 
 #oper-action-dialog {
-	background: var(--body-bg-color);
-	color: var(--body-color, #fff);
+	/* Follow the active theme: use its variables when defined, otherwise the live computed
+	   colors of the chat window (copied into --lounge-oper-* when the prompt opens). */
+	background: var(--lounge-oper-bg, var(--window-bg-color, var(--body-bg-color, #fff)));
+	color: var(--lounge-oper-color, var(--body-color, #222));
+	border: 1px solid var(--lounge-oper-border, rgb(128 128 128 / 25%));
 	border-radius: 6px;
 	width: 100%;
 	max-width: 520px;
-	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+	box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
 	overflow: hidden;
 }
 
@@ -146,7 +149,7 @@
 	margin-top: 12px;
 	padding: 8px 10px;
 	border-radius: 4px;
-	background: rgba(0, 0, 0, 0.25);
+	background: rgb(128 128 128 / 15%);
 }
 
 #oper-action-dialog .oper-command-preview-label {
@@ -168,7 +171,7 @@
 	justify-content: flex-end;
 	gap: 10px;
 	padding: 12px 16px;
-	background: rgba(0, 0, 0, 0.3);
+	background: rgb(128 128 128 / 12%);
 }
 
 #oper-action-dialog .oper-dialog-buttons .btn {
@@ -190,6 +193,51 @@ export default defineComponent({
 	name: "OperActionModal",
 	setup() {
 		const request = ref<OperPromptRequest | null>(null);
+		const overlay = ref<HTMLElement | null>(null);
+
+		// Themes that do not define --window-bg-color / --body-color still style the chat
+		// window itself, so mirror its computed colors for the prompt card.
+		const syncThemeColors = () => {
+			const el = overlay.value;
+
+			if (!el) {
+				return;
+			}
+
+			const source =
+				(document.querySelector("#viewport .window") as HTMLElement | null) ||
+				document.body;
+			const style = window.getComputedStyle(source);
+			const bodyStyle = window.getComputedStyle(document.body);
+
+			const transparent = (value: string) => {
+				if (!value || value === "transparent") {
+					return true;
+				}
+
+				const match = /^(?:rgba?|hsla?)\((.*)\)$/.exec(value);
+
+				if (!match) {
+					return false;
+				}
+
+				const parts = match[1].split(/[\s,/]+/).filter(Boolean);
+				return parts.length >= 4 && parseFloat(parts[3]) === 0;
+			};
+
+			const background = transparent(style.backgroundColor)
+				? bodyStyle.backgroundColor
+				: style.backgroundColor;
+
+			if (!transparent(background)) {
+				el.style.setProperty("--lounge-oper-bg", background);
+			}
+
+			if (style.color) {
+				el.style.setProperty("--lounge-oper-color", style.color);
+			}
+		};
+
 		const values = reactive<Record<string, string>>({});
 
 		const open = (incoming: OperPromptRequest) => {
@@ -204,6 +252,7 @@ export default defineComponent({
 			request.value = incoming;
 
 			void nextTick(() => {
+				syncThemeColors();
 				const firstField = incoming.fields[0];
 
 				if (firstField) {
@@ -275,6 +324,7 @@ export default defineComponent({
 
 		return {
 			request,
+			overlay,
 			values,
 			previewCommand,
 			canSubmit,

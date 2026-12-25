@@ -137,6 +137,85 @@ export default defineComponent({
 			return offset;
 		};
 
+		// Third-party themes style `#context-menu` / `.context-menu-item` directly (often
+		// without CSS variables), while nested `.context-menu-submenu` lists are new and
+		// unknown to them. Copy the live computed colors of the themed root menu into custom
+		// properties on the root so every nested submenu (Oper, X-Lines, Force, OperServ,
+		// custom Popups) matches the active theme.
+		const syncThemeColors = () => {
+			const menuEl = contextMenu.value?.querySelector("#context-menu") as
+				| HTMLElement
+				| null
+				| undefined;
+
+			if (!menuEl) {
+				return;
+			}
+
+			const menuStyle = window.getComputedStyle(menuEl);
+
+			const isTransparent = (value: string) => {
+				if (!value || value === "transparent") {
+					return true;
+				}
+
+				const match = /^(?:rgba?|hsla?)\((.*)\)$/.exec(value);
+
+				if (!match) {
+					return false;
+				}
+
+				// Only a fully transparent color has a zero alpha component (4th value).
+				const parts = match[1].split(/[\s,/]+/).filter(Boolean);
+				return parts.length >= 4 && parseFloat(parts[3]) === 0;
+			};
+
+			let background = menuStyle.backgroundColor;
+
+			if (isTransparent(background)) {
+				// Fall back to the nearest painted ancestor, then the chat window.
+				let parent: HTMLElement | null = menuEl.parentElement;
+
+				while (parent && isTransparent(background)) {
+					background = window.getComputedStyle(parent).backgroundColor;
+					parent = parent.parentElement;
+				}
+			}
+
+			if (!isTransparent(background)) {
+				menuEl.style.setProperty("--lounge-ctx-bg", background);
+			}
+
+			const itemEl = menuEl.querySelector(
+				":scope > .context-menu-item"
+			) as HTMLElement | null;
+			const color = itemEl ? window.getComputedStyle(itemEl).color : menuStyle.color;
+
+			if (color) {
+				menuEl.style.setProperty("--lounge-ctx-color", color);
+			}
+
+			if (menuStyle.borderTopStyle !== "none" && !isTransparent(menuStyle.borderTopColor)) {
+				menuEl.style.setProperty("--lounge-ctx-border", menuStyle.borderTopColor);
+			}
+
+			if (menuStyle.boxShadow && menuStyle.boxShadow !== "none") {
+				menuEl.style.setProperty("--lounge-ctx-shadow", menuStyle.boxShadow);
+			}
+
+			const dividerEl = menuEl.querySelector(
+				":scope > .context-menu-divider"
+			) as HTMLElement | null;
+
+			if (dividerEl) {
+				const divider = window.getComputedStyle(dividerEl).backgroundColor;
+
+				if (!isTransparent(divider)) {
+					menuEl.style.setProperty("--lounge-ctx-divider", divider);
+				}
+			}
+		};
+
 		const hoverItem = (id: number) => {
 			activeItem.value = id;
 		};
@@ -177,6 +256,8 @@ export default defineComponent({
 			isOpen.value = true;
 
 			nextTick(() => {
+				syncThemeColors();
+
 				const pos = positionContextMenu(event);
 
 				if (!pos) {
