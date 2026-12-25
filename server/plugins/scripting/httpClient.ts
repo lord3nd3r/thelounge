@@ -267,7 +267,10 @@ export function validateHttpUrl(rawUrl: string): URL {
 		throw new Error("Embedded credentials in HTTP URLs are not permitted");
 	}
 
-	const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+	const hostname = parsed.hostname
+		.toLowerCase()
+		.replace(/^\[|\]$/g, "")
+		.replace(/\.+$/, "");
 
 	if (!hostname) {
 		throw new Error("HTTP URL must include a hostname");
@@ -390,7 +393,7 @@ export class ScriptHttpClient {
 		requestId: string,
 		req: SanitizedHttpRequest
 	): Promise<ScriptHttpResponsePayload> {
-		const hostname = req.url.hostname.replace(/^\[|\]$/g, "");
+		const hostname = req.url.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
 
 		try {
 			if (net.isIP(hostname) === 0) {

@@ -31,6 +31,7 @@ type PersistedVariablesFile = {
 	variables: Record<string, {value: unknown; updatedAt: number}>;
 };
 
+const FORBIDDEN_VARIABLE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const SAFE_USER_KEY_REGEX = /^[a-zA-Z0-9._-]{1,64}$/;
 
 export function resolveSafeUserDirectory(baseDir: string, userName: string): string {
@@ -256,6 +257,10 @@ export class ScriptStorage {
 			);
 		}
 
+		if (FORBIDDEN_VARIABLE_KEYS.has(key)) {
+			throw new Error("Forbidden variable key: " + key);
+		}
+
 		if (!this.variables.has(key) && this.variables.size >= MAX_VARIABLES_PER_USER) {
 			throw new Error(`Maximum number of variables (${MAX_VARIABLES_PER_USER}) reached`);
 		}
@@ -334,7 +339,8 @@ export class ScriptStorage {
 			return;
 		}
 
-		const variablesObj: Record<string, {value: unknown; updatedAt: number}> = {};
+		const variablesObj: Record<string, {value: unknown; updatedAt: number}> =
+			Object.create(null);
 
 		for (const [key, entry] of this.variables.entries()) {
 			variablesObj[key] = {
