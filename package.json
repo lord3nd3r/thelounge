@@ -87,6 +87,7 @@
     "mime-types": "2.1.35",
     "node-forge": "1.4.4",
     "package-json": "7.0.0",
+    "quickjs-emscripten": "0.32.0",
     "read": "1.0.7",
     "semver": "7.8.6",
     "socket.io": "4.8.3",

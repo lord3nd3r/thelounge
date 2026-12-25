@@ -7,6 +7,15 @@ import {SharedUser} from "./user";
 import {SharedChangelogData} from "./changelog";
 import {SharedConfiguration, LockedSharedConfiguration} from "./config";
 import {SearchResponse, SearchQuery} from "./storage";
+import {
+	ScriptLogEntry,
+	ScriptLogLevel,
+	ScriptRecord,
+	ScriptSaveInput,
+	ScriptTimerSummary,
+	ScriptValidationResult,
+	ScriptVariableEntry,
+} from "./scripting";
 
 type Session = {
 	current: boolean;
@@ -51,6 +60,17 @@ interface ServerToClientEvents {
 
 	"history:clear": EventHandler<{target: number}>;
 	"history:around:results": EventHandler<{chan: number; messages: SharedMsg[]}>;
+
+	"scripts:list": EventHandler<ScriptRecord[]>;
+	"scripts:saved": EventHandler<{
+		script?: ScriptRecord;
+		validation: ScriptValidationResult;
+		error?: string;
+	}>;
+	"scripts:validation": EventHandler<ScriptValidationResult>;
+	"scripts:logs": EventHandler<ScriptLogEntry[]>;
+	"scripts:vars": EventHandler<ScriptVariableEntry[]>;
+	"scripts:timers": EventHandler<ScriptTimerSummary[]>;
 
 	"mute:changed": EventHandler<{target: number; status: boolean}>;
 
@@ -189,6 +209,20 @@ interface ClientToServerEvents {
 	search: EventHandler<SearchQuery>;
 
 	typing: EventHandler<{target: number; status: TypingStatus}>;
+
+	"scripts:list": NoPayloadEventHandler;
+	"scripts:save": EventHandler<ScriptSaveInput>;
+	"scripts:delete": EventHandler<{id: string}>;
+	"scripts:toggle": EventHandler<{id: string; enabled: boolean}>;
+	"scripts:validate": EventHandler<{code: string}>;
+	"scripts:emergency-stop": NoPayloadEventHandler;
+	"scripts:logs:get": EventHandler<{scriptId?: string; level?: ScriptLogLevel; limit?: number}>;
+	"scripts:logs:clear": EventHandler<{scriptId?: string}>;
+	"scripts:vars:get": NoPayloadEventHandler;
+	"scripts:vars:set": EventHandler<{key: string; value: unknown}>;
+	"scripts:vars:delete": EventHandler<{key: string}>;
+	"scripts:timers:list": EventHandler<{scriptId?: string}>;
+	"scripts:timers:clear": EventHandler<{timerId: string}>;
 }
 
 interface InterServerEvents {}

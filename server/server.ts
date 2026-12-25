@@ -758,6 +758,141 @@ function initializeClient(
 
 	socket.on("sessions:get", sendSessionList);
 
+	socket.on("scripts:list", () => {
+		socket.emit("scripts:list", client.scriptManager.listScripts());
+	});
+
+	socket.on("scripts:save", (data) => {
+		if (!_.isPlainObject(data)) {
+			return;
+		}
+
+		client.scriptManager
+			.saveScript(data)
+			.then((result) => {
+				socket.emit("scripts:saved", result);
+				client.emit("scripts:list", client.scriptManager.listScripts());
+			})
+			.catch((err: Error) => {
+				socket.emit("scripts:saved", {
+					validation: {
+						valid: false,
+						errors: [{message: err.message}],
+						warnings: [],
+					},
+					error: err.message,
+				});
+			});
+	});
+
+	socket.on("scripts:delete", (data) => {
+		if (!_.isPlainObject(data) || typeof data.id !== "string") {
+			return;
+		}
+
+		client.scriptManager.deleteScript(data.id);
+		client.emit("scripts:list", client.scriptManager.listScripts());
+	});
+
+	socket.on("scripts:toggle", (data) => {
+		if (
+			!_.isPlainObject(data) ||
+			typeof data.id !== "string" ||
+			typeof data.enabled !== "boolean"
+		) {
+			return;
+		}
+
+		client.scriptManager
+			.setScriptEnabled(data.id, data.enabled)
+			.then(() => {
+				client.emit("scripts:list", client.scriptManager.listScripts());
+			})
+			.catch((err: Error) => {
+				log.error(`Failed to toggle script: ${err.message}`);
+			});
+	});
+
+	socket.on("scripts:validate", (data) => {
+		if (!_.isPlainObject(data) || typeof data.code !== "string") {
+			return;
+		}
+
+		client.scriptManager
+			.validateScript(data.code)
+			.then((validation) => {
+				socket.emit("scripts:validation", validation);
+			})
+			.catch((err: Error) => {
+				socket.emit("scripts:validation", {
+					valid: false,
+					errors: [{message: err.message}],
+					warnings: [],
+				});
+			});
+	});
+
+	socket.on("scripts:emergency-stop", () => {
+		client.scriptManager.emergencyStopAll();
+		client.emit("scripts:list", client.scriptManager.listScripts());
+		client.emit("scripts:logs", client.scriptManager.getLogs());
+		client.emit("scripts:timers", client.scriptManager.listTimers());
+	});
+
+	socket.on("scripts:logs:get", (data) => {
+		const options = _.isPlainObject(data) ? data : {};
+		socket.emit("scripts:logs", client.scriptManager.getLogs(options));
+	});
+
+	socket.on("scripts:logs:clear", (data) => {
+		const scriptId =
+			_.isPlainObject(data) && typeof data.scriptId === "string" ? data.scriptId : undefined;
+		client.scriptManager.clearLogs(scriptId);
+		client.emit("scripts:logs", client.scriptManager.getLogs());
+	});
+
+	socket.on("scripts:vars:get", () => {
+		socket.emit("scripts:vars", client.scriptManager.getVariables());
+	});
+
+	socket.on("scripts:vars:set", (data) => {
+		if (!_.isPlainObject(data) || typeof data.key !== "string") {
+			return;
+		}
+
+		try {
+			client.scriptManager.setVariable(data.key, data.value);
+		} catch (err: any) {
+			log.warn(`Rejected script variable update: ${String(err?.message || err)}`);
+		}
+
+		client.emit("scripts:vars", client.scriptManager.getVariables());
+	});
+
+	socket.on("scripts:vars:delete", (data) => {
+		if (!_.isPlainObject(data) || typeof data.key !== "string") {
+			return;
+		}
+
+		client.scriptManager.deleteVariable(data.key);
+		client.emit("scripts:vars", client.scriptManager.getVariables());
+	});
+
+	socket.on("scripts:timers:list", (data) => {
+		const scriptId =
+			_.isPlainObject(data) && typeof data.scriptId === "string" ? data.scriptId : undefined;
+		socket.emit("scripts:timers", client.scriptManager.listTimers(scriptId));
+	});
+
+	socket.on("scripts:timers:clear", (data) => {
+		if (!_.isPlainObject(data) || typeof data.timerId !== "string") {
+			return;
+		}
+
+		client.scriptManager.clearTimer(data.timerId);
+		client.emit("scripts:timers", client.scriptManager.listTimers());
+	});
+
 	if (!Config.values.public) {
 		socket.on("setting:set", (newSetting) => {
 			if (!_.isPlainObject(newSetting)) {

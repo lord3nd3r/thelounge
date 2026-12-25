@@ -27,6 +27,11 @@ import {ClientToServerEvents, ServerToClientEvents} from "../shared/types/socket
 import events from "./plugins/irc-events";
 import {expandAlias, expandContextVariables, parseJsonObject} from "./plugins/inputs/customization";
 import {normalizePushSubscription} from "./plugins/webpushSubscription";
+import {
+	attachScriptingIrcEvents,
+	dispatchScriptingInputEvent,
+	ScriptManager,
+} from "./plugins/scripting";
 
 type ClientPushSubscription = {
 	endpoint: string;
@@ -77,6 +82,7 @@ class Client {
 	highlightRegex!: RegExp | null;
 	highlightExceptionRegex!: RegExp | null;
 	messageProvider?: SqliteMessageStorage;
+	scriptManager!: ScriptManager;
 
 	fileHash!: string;
 
@@ -156,6 +162,11 @@ class Client {
 			if (session.pushSubscription) {
 				this.registerPushSubscription(session, session.pushSubscription, true);
 			}
+		});
+
+		client.scriptManager = new ScriptManager(client);
+		void client.scriptManager.init().catch((err: any) => {
+			log.error(`Failed to initialize script manager: ${String(err?.message || err)}`);
 		});
 	}
 
@@ -340,6 +351,8 @@ class Client {
 			register.call(client, ircNetwork.irc, ircNetwork);
 		}
 
+		attachScriptingIrcEvents(client, ircNetwork.irc, ircNetwork);
+
 		if (network.userDisconnected) {
 			network.getLobby().pushMessage(
 				client,
@@ -471,6 +484,10 @@ class Client {
 
 		const args = text.split(" ");
 		const cmd = args?.shift()?.toLowerCase() || "";
+
+		if (aliasDepth === 0) {
+			dispatchScriptingInputEvent(client, target.network, target.chan, data.text, cmd, args);
+		}
 
 		// User aliases expand to ordinary input lines. Built-ins and installed
 		// package commands always keep precedence over aliases.
@@ -840,6 +857,8 @@ class Client {
 				}
 			}
 		}
+
+		this.scriptManager?.dispose();
 
 		this.networks.forEach((network) => {
 			network.quit();
