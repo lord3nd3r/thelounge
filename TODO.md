@@ -48,4 +48,4 @@ Branch: `dev/local-development` (local only — do not push upstream without aut
 - [ ] Verify oper WHOIS IP address rendering against a live IRCd with an authorized oper account.
 - [ ] Browser menu ergonomics and Windows/macOS cross-platform verification.
 - [ ] Reverse-proxy header/WebSocket deployment review.
-- [ ] Full security audit, user/developer documentation, and example scripts.
+- [x] Full security audit (`securityAndIsolationTest.ts`, SSRF trailing-dot & prototype-key hardening), existing plugin compatibility (`pluginCompatibilityTest.ts`), stability/stress tests (`stabilityTest.ts`), user/developer docs (`docs/scripting-guide.md`, `docs/release-and-upgrade.md`, `docs/mirc-hexchat-compatibility.md`), and starter example scripts.
