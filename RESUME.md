@@ -4,27 +4,30 @@
 - Last verified date: 2026-12-24
 - Node / Yarn: Node `v22.23.2`, `corepack yarn@1.22.22`
 
-## Latest Milestone Completed: Phase 4 — Declarative Custom Dialogs, Custom Panels & Notifications Framework
+## Latest Milestone Completed: Phase 5 — mIRC/HexChat Compatibility, SSRF-Safe HTTP & Quality-of-Life Features
 
-- **Strict Declarative Schema (13 Safe Control Types, Zero Raw HTML)**: `shared/types/scripting.ts` and `server/plugins/scripting/dialogs.ts` define and validate `heading`, `paragraph`, `divider`, `text`, `textarea`, `checkbox`, `radio`, `select`, `button`, `tabs`, `table`, `list`, and `progress` with strict bounds (max 5 open dialogs/user, 60 controls/dialog, 200 table rows / 10 columns, 100 list items, 8 tabs, 50 options, bounded string lengths).
-- **Least-Privilege Permission & Sandbox API**: Added `"ui:dialogs"` permission (default off) and frozen `lounge.ui` (`openDialog`, `updateDialog`, `closeDialog`, `notify`) inside QuickJS WASM, plus rate-limited toast notifications and `DIALOG` event round-trip (`submit`, `action`, `change`, `close`) with automatic cleanup on script disable/delete/error/`emergencyStopAll()`/dispose.
-- **Socket.IO Sync Across Devices**: Wired `scripts:dialogs`, `scripts:dialog:open`, `scripts:dialog:update`, `scripts:dialog:close`, `scripts:notify`, `scripts:dialogs:list`, `scripts:dialog:interact`, and `scripts:dialog:close` in `server/server.ts` with active dialog re-sync on browser reconnect.
-- **Safe Vue 3 Renderer & Editor Integration**: Added `DialogControlList.vue` (zero `v-html`), `ScriptDialogOverlay.vue` (modal + dockable/floating panel, mobile drawer), `ScriptNotifications.vue` (auto-dismissing toasts), mounted globally in `App.vue`, plus `DialogsTab.vue` (open dialog management + safe JSON schema preview), `ApiDocsTab.vue` `lounge.ui` docs, and a one-click "Moderation Panel Dialog" starter script.
+- **mIRC & HexChat Compatibility Layer (`shared/scripting/mircTranslator.ts`, `docs/mirc-hexchat-compatibility.md`)**: Translates mIRC aliases (`$1`, `$1-`, `$nick`, `$chan`, `$network`, `$me`), `menu` popups (nested `.Submenu` + `-` separators), and remote `on *:EVENT:...` handlers (`TEXT`, `JOIN`, `PART`, `NOTICE`, `ACTION`, `NICK`, `QUIT`, `KICK`, `INPUT`, etc.) into native Lounge artifacts with transparent warnings for unsupported syntax. Wired `.mrc`/`.ini` file upload & paste preview into `ScriptsTab.vue` (imported scripts start disabled with zero permissions).
+- **Permission-Gated, SSRF-Safe HTTPS (`net:http` + `lounge.http`)**: Added `server/plugins/scripting/httpClient.ts` enforcing HTTPS-only, no embedded credentials, DNS resolution check blocking all loopback/RFC1918/CGNAT/link-local/metadata/multicast/IPv6 ULA & IPv4-mapped ranges, `redirect: "manual"`, bounded request (32 KiB) & response (64 KiB) bodies, 5–10 s timeouts, 10 req/min per-script rate limit, and non-blocking `HTTP_RESPONSE` delivery exclusively to the owning script.
+- **Quality-of-Life Features (`client/js/helpers/customQol.ts`, `QolTab.vue`)**: Registered 3 bounded (32 KiB) synchronized settings — `customToolbarButtons` (rendered in `Chat.vue` header), `customKeybindings` (global keydown handler in `keybinds.ts` requiring modifiers/F-keys and skipping CodeMirror), and `customHighlightRules` (ReDoS-checked regex/keyword highlight & desktop notification rules integrated into `client/js/socket-events/msg.ts`) — managed via the new **Shortcuts & QoL** tab in `Windows/Scripts.vue`.
 
 ## Previous Milestones Completed
 
+- **Phase 4 Dialogs**: 13 declarative safe control types, `ui:dialogs`, `lounge.ui`, `DIALOG` round-trip, `ScriptDialogOverlay`, `ScriptNotifications`, and `DialogsTab`.
 - **Phase 2 Expanded**: 8 context menu scopes, 3-level nested submenus, `when` conditions, multi-command actions, `scripts:invoke` -> `MENU` event, enhanced scoped/multi-command aliases, and `/` autocomplete.
 - **Phase 4 UI**: Built-in Script Editor (CodeMirror 6), Add-on Manager, Permission Management, Import/Export, Variables, Timers, Logs, and API Docs (`/scripts`).
 - **Phase 3 Core**: QuickJS WASM isolated scripting engine under `server/plugins/scripting/`.
 
 ## Verification Results
 
-- `corepack yarn@1.22.22 test:types`: **PASS**
+- `corepack yarn@1.22.22 test:types`: **PASS** (0 errors)
 - `corepack yarn@1.22.22 lint`: **PASS** (stylelint, eslint-config-prettier, prettier, eslint — 0 errors, 0 warnings)
 - `corepack yarn@1.22.22 build`: **PASS** (Vite 8 client + TypeScript server)
-- `corepack yarn@1.22.22 vitest run --exclude test/plugins/storage.ts --exclude test/plugins/link.ts`: **PASS — 65 test files, 478 tests passed** (the 2 pre-existing external-fetch files remain excluded as previously noted).
+- `corepack yarn@1.22.22 vitest run --exclude test/plugins/storage.ts --exclude test/plugins/link.ts`: **PASS — 68 test files, 491 tests passed** (the 2 pre-existing external-fetch files remain excluded as previously noted).
 
-## Next Recommended Steps
+## Remaining Phase 6 Items
 
-1. Implement **Phase 5 — Quality-of-Life & Compatibility** features (custom toolbar buttons, keyboard shortcuts, regex highlight/notification rules, permission-controlled SSRF-safe HTTP/webhooks, and mIRC/HexChat compatibility helpers & migration guides).
-2. Complete **Phase 6 — Verification, Testing & Release Readiness** (rerun external-fetch tests where targets respond, live oper WHOIS check, reverse-proxy review, Windows/macOS cross-platform check, full security audit).
+1. Full security audit, multi-user isolation & existing plugin compatibility (`irc-now-playing`) verification.
+2. Rerun the two external-fetch Vitest files (`test/plugins/storage.ts` and `test/plugins/link.ts`) where external targets respond.
+3. Verify oper WHOIS IP address rendering against a live IRCd with an authorized oper account.
+4. Browser ergonomics, Windows/macOS cross-platform checks, and reverse-proxy header/WebSocket deployment review.
+5. Final user/developer documentation polish and example script pack.

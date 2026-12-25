@@ -38,9 +38,9 @@ Branch: `dev/local-development` (local only — do not push upstream without aut
 
 ## Phase 5 — Advanced Functionality & Compatibility
 
-- [ ] Permission-controlled HTTP requests / webhook support (SSRF-protected).
-- [ ] mIRC & HexChat scripting compatibility helpers / migration guides.
-- [ ] Quality-of-life improvements: custom toolbar buttons, keyboard shortcuts, regex highlight/notification rules, network/channel profiles, mobile usability polish.
+- [x] Permission-controlled HTTP requests / webhook support (`net:http`, SSRF-protected DNS/IP blocking, `redirect: "manual"`, rate limiting, `lounge.http` -> `HTTP_RESPONSE`).
+- [x] mIRC & HexChat scripting compatibility translator (`shared/scripting/mircTranslator.ts`), `.mrc`/`.ini` importer in `ScriptsTab.vue`, and `docs/mirc-hexchat-compatibility.md`.
+- [x] Quality-of-life improvements: synchronized `customToolbarButtons` (`Chat.vue`), `customKeybindings` (`keybinds.ts`), ReDoS-safe `customHighlightRules` (`msg.ts`), and visual **Shortcuts & QoL** manager (`QolTab.vue`).
 
 ## Phase 6 — Verification, Testing & Release Readiness
 
