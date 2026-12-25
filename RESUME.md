@@ -1,62 +1,35 @@
-# Development resume notes
+# Resume Checkpoint
 
-Read this and `TODO.md`, then inspect `git status -sb` and `git diff`. Preserve all prior commits and current working changes. Keep everything local; never push, publish, or deploy.
-
-## Current branch and checkpoint
-
-- Workspace: `/home/ender/Projects/thelounge`
 - Branch: `dev/local-development`
-- Customization feature batch is locally committed as `73ddc9ca`.
-- Search-result navigation is locally committed as `2e17bc7d`.
-- Alias/context menu integration tests and the 32 KiB server-side customization-setting bound are locally committed as `29b77259`.
-- Dependency-hardening commits are `14cd40c3` and `c57c0433`; subsequent local security commits are `1ae45088`, `3c57123f`, and `9853efb4`. The working tree is clean.
-- The original project brief was not found; locate it if available and check acceptance criteria against it.
+- Last verified date: 2026-12-24
+- Node / Yarn: Node `v22.23.2`, `corepack yarn@1.22.22`
 
-## Implemented search navigation
+## Latest Milestone Completed: Phase 3 Core — Isolated Scripting Engine
 
-Clicking a search result emits `history:around` with its channel and timestamp, then navigates to the channel with jump query parameters. The server loads up to 100 SQLite messages before and 100 after that timestamp, merges them into the server channel and returns them to the client. The client merges them into channel history. `MessageList` waits for the target message DOM node, matches IRC msgid when available or timestamp otherwise, scrolls it into view, then removes the jump query parameters.
+Implemented a production-grade, WASM-isolated native scripting engine under `server/plugins/scripting/` using `quickjs-emscripten@0.32.0` (never relying on Node.js `vm`):
 
-Relevant files:
+- **Architecture doc**: `docs/scripting-architecture.md`
+- **Shared types**: `shared/types/scripting.ts`, `shared/types/socket-events.d.ts`
+- **Backend modules**:
+  - `server/plugins/scripting/sandbox.ts` — per-script QuickJS WASM runtimes with 8 MiB memory limit (16 MiB cap), 512 KiB stack limit, 500 ms interrupt deadline (2000 ms cap), zero Node globals, frozen `lounge` API, and side-effect-free syntax validation.
+  - `server/plugins/scripting/permissions.ts` — least-privilege permission model (`irc:send`, `irc:command`, `irc:raw`, `timers`, `storage`, `events:raw`, `scripts:ipc`).
+  - `server/plugins/scripting/rateLimiter.ts` — per-script and per-user token-bucket IRC rate limiter + recursion depth guard.
+  - `server/plugins/scripting/storage.ts` — per-user isolated atomic JSON persistence (`<THELOUNGE_HOME>/scripts/<safe-user-key>/`) with path traversal protection and quotas (in-memory only in public mode).
+  - `server/plugins/scripting/eventBridge.ts` — non-invasive IRC event bridge for all 19 event types with network/channel/nick/contains/safe-regex filtering.
+  - `server/plugins/scripting/scriptManager.ts` — per-`Client` lifecycle manager with server-side timers (running while browser is closed), same-user IPC bus, audit/execution log ring buffer, auto-disable on repeated errors/OOM, and `emergencyStopAll()`.
+  - `server/plugins/scripting/index.ts` — module exports.
+- **Server integration**: `server/client.ts` and `server/server.ts` wired with `ScriptManager`, IRC event bridge, `INPUT` hook, cleanup on `quit()`, and authenticated Socket.IO management events.
+- **Tests**: `test/plugins/scripting/storageAndFiltersTest.ts` and `test/plugins/scripting/scriptingEngineTest.ts` (11 tests across 2 files).
 
-- `client/components/Windows/SearchResults.vue`
-- `client/components/MessageList.vue`
-- `client/components/Message.vue`
-- `client/js/socket-events/history_around.ts`
-- `client/js/socket-events/index.ts`
-- `shared/types/socket-events.d.ts`
-- `server/server.ts`, `server/client.ts`
-- `server/plugins/messageStorage/sqlite.ts`
-- Coverage: `test/client/js/searchTest.ts`, `test/plugins/sqlite.ts`
+## Verification Results
 
-## Batch verification so far
+- `corepack yarn@1.22.22 test:types`: **PASS**
+- `corepack yarn@1.22.22 lint`: **PASS** (stylelint, eslint-config-prettier, prettier, eslint — 0 errors, 0 warnings)
+- `corepack yarn@1.22.22 build`: **PASS** (Vite client + TypeScript server)
+- `corepack yarn@1.22.22 vitest run --exclude test/plugins/storage.ts --exclude test/plugins/link.ts`: **PASS — 60 test files, 461 tests passed** (existing plugin, customization, and core suites untouched; the 2 external-fetch files still time out on external URLs as previously noted).
 
-- Focused alias, menu, search, and SQLite suites: 35 passed; settings persistence/sync test: 1 passed.
-- Full `corepack yarn@1.22.22 test`: 476 passed in 57 files, including lint, types, style, and formatting. It required local loopback socket access.
-- Production build passed.
+## Next Recommended Steps
 
-## Dependency-hardening checkpoint
-
-- Updated direct production dependencies: `@fastify/busboy` 3.2.1, `cheerio` 1.2.0, `express` 4.21.2, `node-forge` 1.4.1, and `socket.io` 4.8.3.
-- Added Yarn resolutions for patched transitive dependencies including `proxy-addr` 2.0.8 (the prior critical finding), Express parser/path matching, Socket.IO parser/WebSocket, IRC SOCKS IP parsing, and cache/HTML parser dependencies.
-- Updated `server/plugins/uploader.ts` to type its Busboy instance with `BusboyInstance` and avoid returning the stream pipe's unsafe `any` result.
-- Follow-up patches also update Busboy to 3.2.2, node-forge to 1.4.4, root/package-json semver to 7.8.6, Express qs to 6.16.1, and IRC SOCKS ip-address to 10.7.4.
-- Updated `file-type` to 21.3.2 and added `load-esm` 1.0.3 for ESM-only imports. The uploader uses `fileTypeFromBuffer`; `test/plugins/uploader.ts` covers PNG/text detection and upload-token replacement/disconnect cleanup.
-- Upload-token handling now keeps one pending token per socket, consumes it once, expires it after 60 seconds, and clears it on disconnect.
-- Added `server/plugins/webpushSubscription.ts`: subscriptions require HTTPS, endpoint length <=2048, bounded base64url keys <=256. `test/plugins/webpushSubscription.ts` covers valid and malformed values.
-- Replaced the `new Function` loader in `server/plugins/webpush.ts` with `load-esm`.
-- Static session review: 64-byte random bearer tokens are SHA-512 hashed. The authenticated session list exposes those hashes as revocation identifiers; a leaked hash can revoke its session but cannot log in.
-- Added `server/plugins/auth/attemptLimiter.ts` and tests. It allows five attempts per IP/username per 15-minute window, blocks for 15 minutes after repeated failures, and caps concurrent checks at three and stored keys at 10,000. `server/server.ts` applies it to password authentication and caps usernames/passwords/session tokens at 255/1024/256 characters. It keys from `getClientIp`; only enable `reverseProxy` behind a trusted proxy.
-- Latest audit summary: 247 production dependencies; 0 high, 0 critical, 0 low, and 6 moderate advisories remain, all in `css-what` 6.x under Cheerio. Patched `css-what` 8.x is ESM-only and incompatible with the project's Node 22.0+ support floor. Current Cheerio selectors are fixed strings in link-preview parsing, so no attacker-controlled selector input path was found. Revisit if call sites change or the Node floor moves.
-- Post-update type checks, full lint, production build, and focused suites passed. Focused suite: 33 tests in 6 files.
-- The latest broader run excluding the two external-fetch files passed: 450 tests in 58 files. Type checks, full lint, production build, and `git diff --check` also passed.
-- Full Vitest cannot finish cleanly in this environment because two tests fetch external URLs and time out: `test/plugins/storage.ts` thumbnail fetch and `test/plugins/link.ts` basic URL metadata fetch. The rest of the verbose run passed; rerun those tests with outbound network access.
-
-## Next exact steps
-
-1. Continue from the seven outstanding items in `TODO.md`; no changes are currently uncommitted.
-2. Verify deployment proxy configuration and, when access is available, rerun the two external-fetch tests.
-3. Complete browser menu ergonomics, live WHOIS verification with authorized accounts, and Windows/macOS checks.
-
-## Previous customization details
-
-Settings `customAliases`, `contextVariables`, `customContextMenus` are synchronized JSON strings. Alias values support `$*`, `$1`… and `{{name}}`. Menu entries use `scope` (`user` or `channel`), `label`, and `command`. Command text goes through normal input dispatch. Template sizes are bounded and line breaks rejected; there is no JavaScript evaluation.
+1. Build **Phase 4 — Script Editor, Add-on Manager & Permission Management UI** on top of the new `scripts:*` Socket.IO events.
+2. Expand **Phase 2 — Context Menus** to additional targets (nicklist, messages, URLs, network list, backgrounds) with nested submenus and script execution actions.
+3. Complete remaining Phase 6 live verification items (live oper WHOIS, reverse-proxy review, Windows/macOS checks).
