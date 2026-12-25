@@ -24,6 +24,8 @@ import ScriptsWindow from "../../../client/components/Windows/Scripts.vue";
 
 const {emit} = vi.hoisted(() => ({emit: vi.fn()}));
 
+vi.mock("../../../client/js/router", () => ({switchToChannel: vi.fn()}));
+
 vi.mock("../../../client/js/socket", () => ({
 	default: {
 		emit,
