@@ -18,8 +18,11 @@ import Identification from "./identification";
 import changelog from "./plugins/changelog";
 import inputs from "./plugins/inputs";
 import Auth from "./plugins/auth";
+import AuthenticationAttemptLimiter from "./plugins/auth/attemptLimiter";
 import {VALID_TYPING_STATUSES} from "../shared/types/typing";
 import {injectServerConfig} from "./plugins/html-config";
+
+const authenticationAttemptLimiter = new AuthenticationAttemptLimiter();
 
 import themes from "./plugins/packages/themes";
 themes.loadLocalThemes();
@@ -1061,7 +1064,8 @@ function performAuthentication(this: Socket, data: AuthPerformData) {
 		return;
 	}
 
-	if (typeof data.user !== "string") {
+	if (typeof data.user !== "string" || data.user.length === 0 || data.user.length > 255) {
+		socket.emit("auth:failed");
 		return;
 	}
 
@@ -1102,7 +1106,13 @@ function performAuthentication(this: Socket, data: AuthPerformData) {
 	client = manager!.findClient(data.user);
 
 	// We have found an existing user and client has provided a token
-	if (client && "token" in data && data.token) {
+	if (
+		client &&
+		"token" in data &&
+		typeof data.token === "string" &&
+		data.token.length > 0 &&
+		data.token.length <= 256
+	) {
 		const providedToken = client.calculateTokenHash(data.token);
 
 		if (Object.prototype.hasOwnProperty.call(client.config.sessions, providedToken)) {
@@ -1113,16 +1123,46 @@ function performAuthentication(this: Socket, data: AuthPerformData) {
 		}
 	}
 
-	if (!("user" in data && "password" in data)) {
-		log.warn("performAuthentication: callback data has no user or no password");
+	if (
+		!("user" in data && "password" in data) ||
+		typeof data.password !== "string" ||
+		data.password.length === 0 ||
+		data.password.length > 1024
+	) {
+		log.warn("performAuthentication: invalid username or password value");
 		authCallback(false);
 		return;
 	}
 
-	Auth.initialize().then(() => {
-		// Perform password checking
-		Auth.auth(manager, client, data.user, data.password, authCallback);
-	});
+	const clientIP = getClientIp(socket);
+	const username = data.user;
+
+	if (!authenticationAttemptLimiter.tryStart(clientIP, username)) {
+		socket.emit("auth:failed");
+		return;
+	}
+
+	let completed = false;
+
+	const finishAuthentication = (success: boolean) => {
+		if (completed) {
+			return;
+		}
+
+		completed = true;
+		authenticationAttemptLimiter.finish(clientIP, username, success);
+		authCallback(success);
+	};
+
+	Auth.initialize()
+		.then(() => {
+			// Perform password checking
+			Auth.auth(manager, client, username, data.password as string, finishAuthentication);
+		})
+		.catch((error: unknown) => {
+			log.error(`Authentication failed during setup: ${String(error)}`);
+			finishAuthentication(false);
+		});
 }
 
 function reverseDnsLookup(ip: string, callback: (hostname: string) => void) {

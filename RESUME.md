@@ -45,18 +45,17 @@ Relevant files:
 - Added `server/plugins/webpushSubscription.ts`: subscriptions require HTTPS, endpoint length <=2048, bounded base64url keys <=256. `test/plugins/webpushSubscription.ts` covers valid and malformed values.
 - Replaced the `new Function` loader in `server/plugins/webpush.ts` with `load-esm`.
 - Static session review: 64-byte random bearer tokens are SHA-512 hashed. The authenticated session list exposes those hashes as revocation identifiers; a leaked hash can revoke its session but cannot log in.
-- Remaining auth concern: no in-app login-attempt throttle was found. Evaluate reverse-proxy IP handling, per-IP/user limits, and lockout behavior.
+- Added `server/plugins/auth/attemptLimiter.ts` and tests. It allows five attempts per IP/username per 15-minute window, blocks for 15 minutes after repeated failures, and caps concurrent checks at three and stored keys at 10,000. `server/server.ts` applies it to password authentication and caps usernames/passwords/session tokens at 255/1024/256 characters. It keys from `getClientIp`; only enable `reverseProxy` behind a trusted proxy.
 - Latest audit summary: 247 production dependencies; 0 high, 0 critical, 0 low, and 6 moderate advisories remain, all in `css-what` 6.x under Cheerio. Patched `css-what` 8.x is ESM-only and incompatible with the project's Node 22.0+ support floor. Current Cheerio selectors are fixed strings in link-preview parsing, so no attacker-controlled selector input path was found. Revisit if call sites change or the Node floor moves.
 - Post-update type checks, full lint, production build, and focused suites passed. Focused suite: 33 tests in 6 files.
-- The latest broader run excluding the two external-fetch files passed: 448 tests in 57 files. Type checks, full lint, production build, and `git diff --check` also passed.
+- The latest broader run excluding the two external-fetch files passed: 450 tests in 58 files. Type checks, full lint, production build, and `git diff --check` also passed.
 - Full Vitest cannot finish cleanly in this environment because two tests fetch external URLs and time out: `test/plugins/storage.ts` thumbnail fetch and `test/plugins/link.ts` basic URL metadata fetch. The rest of the verbose run passed; rerun those tests with outbound network access.
 
 ## Next exact steps
 
-1. Run the full local suite (excluding the two known external-fetch files), lint, and build, then review and locally commit pending package, lockfile, upload, push-validation, and test changes.
-2. Evaluate login throttling and deployment proxy protections.
-3. Rerun the two external-fetch tests in a network-enabled test environment.
-4. Continue from `TODO.md`: verify browser menu ergonomics, perform live WHOIS verification with authorized accounts, and complete cross-platform checks.
+1. Review and locally commit pending login-throttle code/tests and handoff updates; the broader checks just passed.
+2. Verify deployment proxy configuration and rerun the two external-fetch tests in a network-enabled environment.
+3. Continue from `TODO.md`: verify browser menu ergonomics, perform live WHOIS verification with authorized accounts, and complete cross-platform checks.
 
 ## Previous customization details
 
