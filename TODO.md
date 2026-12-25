@@ -1,5 +1,7 @@
 # The Lounge — Modern IRC Client Fork Development Roadmap & Status
 
+> This repository is an **unofficial, heavily customized fork** of [thelounge/thelounge](https://github.com/thelounge/thelounge) and is not affiliated with or endorsed by the upstream project.
+
 Branch: `dev/local-development`, published to the fork [lord3nd3r/thelounge](https://github.com/lord3nd3r/thelounge) (`master` and `dev/local-development`). Never push to upstream `thelounge/thelounge` without authorization.
 
 ## Phase 1 — Foundation

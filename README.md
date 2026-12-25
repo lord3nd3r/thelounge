@@ -2,12 +2,16 @@
 	<img
 		width="300"
 		alt="The Lounge"
-		src="https://github.com/thelounge/thelounge/blob/master/client/public/img/logo-vertical-transparent-bg.svg?sanitize=true">
+		src="https://github.com/lord3nd3r/thelounge/blob/master/client/public/img/logo-vertical-transparent-bg.svg?sanitize=true">
 </h1>
 
 <h3 align="center">
 	Modern web IRC client designed for self-hosting
 </h3>
+
+> **This is an unofficial, heavily customized fork of [The Lounge](https://github.com/thelounge/thelounge).**
+> It is maintained independently at [lord3nd3r/thelounge](https://github.com/lord3nd3r/thelounge) and is **not affiliated with or endorsed by** the upstream `thelounge/thelounge` project or its maintainers.
+> It adds extensive custom features, including an isolated server-side scripting engine, a built-in script editor and add-on manager, extensible right-click context menus and popups, custom aliases, declarative dialogs, built-in Oper/OperServ tools and oper WHOIS IP display, and mIRC/HexChat script compatibility. See [Fork Highlights](#fork-highlights) below.
 
 <p align="center">
 	<strong>
@@ -27,9 +31,9 @@
 	<a href="https://yarn.pm/thelounge"><img
 		alt="npm version"
 		src="https://img.shields.io/npm/v/thelounge.svg?colorA=333a41&maxAge=3600"></a>
-	<a href="https://github.com/thelounge/thelounge/actions"><img
+	<a href="https://github.com/lord3nd3r/thelounge/actions"><img
 		alt="Build Status"
-		src="https://github.com/thelounge/thelounge/actions/workflows/build.yml/badge.svg"></a>
+		src="https://github.com/lord3nd3r/thelounge/actions/workflows/build.yml/badge.svg"></a>
 </p>
 
 <p align="center">
@@ -86,7 +90,7 @@ Please refer to the [install and upgrade documentation on our website](https://t
 The following commands install and run the development version of The Lounge:
 
 ```sh
-git clone https://github.com/thelounge/thelounge.git
+git clone https://github.com/lord3nd3r/thelounge.git
 cd thelounge
 yarn install --frozen-lockfile
 NODE_ENV=production yarn build
@@ -109,7 +113,7 @@ from `public/`, and the integration tests start a server on `127.0.0.1`.
 
 Before submitting any change, make sure to:
 
-- Read the [Contributing instructions](https://github.com/thelounge/thelounge/blob/master/.github/CONTRIBUTING.md#contributing)
+- Read the [Contributing instructions](https://github.com/lord3nd3r/thelounge/blob/master/.github/CONTRIBUTING.md#contributing)
 - Run `yarn test` to execute linters, TypeScript checks, and the test suite
   - Run `yarn format:prettier` if linting fails
 - Run `yarn build:client` if you change or add anything in `client/js` or `client/components`

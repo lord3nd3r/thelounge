@@ -1,5 +1,7 @@
 # Resume Checkpoint
 
+> This repository is an **unofficial, heavily customized fork** of [thelounge/thelounge](https://github.com/thelounge/thelounge) and is not affiliated with or endorsed by the upstream project.
+
 - Branch: `dev/local-development`, pushed to fork `lord3nd3r/thelounge` (`master` and `dev/local-development`); never push to upstream `origin`
 - Last verified date: 2026-12-25
 - Node / Yarn: Node `v22.23.2`, `corepack yarn@1.22.22`
