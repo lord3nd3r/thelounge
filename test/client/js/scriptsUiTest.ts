@@ -202,7 +202,7 @@ describe("Scripts Window UI (Script Editor & Add-on Manager)", () => {
 
 		// Toggle a permission checkbox ("storage")
 		const permCheckboxes = wrapper.findAll(".scripts-permission-card input[type='checkbox']");
-		expect(permCheckboxes.length).toBe(7);
+		expect(permCheckboxes.length).toBe(8);
 		await permCheckboxes[4].trigger("change"); // storage
 
 		// Validate

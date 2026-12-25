@@ -33,7 +33,7 @@ Branch: `dev/local-development` (local only — do not push upstream without aut
 
 - [x] Built-in Script Editor UI with CodeMirror 6 JS syntax highlighting, live validation via `scripts:validate`, enable/disable, console & audit log viewer, and emergency stop button (`client/components/Windows/Scripts.vue`, `client/components/Scripts/*`).
 - [x] Add-on Manager & Permission Management UI with per-script least-privilege checkboxes, risk badges, persistent variable editor, active timer viewer, Aliases & Popups editors, and API Docs / starter examples.
-- [ ] Declarative Custom Dialogs framework for scripts.
+- [x] Declarative Custom Dialogs, custom panels & toast notifications framework for scripts (13 safe control types, zero raw HTML / zero `v-html`, `ui:dialogs` permission gating, `lounge.ui` sandbox API, `DIALOG` event round-trip, reconnect sync, and `DialogsTab` schema preview).
 - [x] Script & configuration import/export (`.js` and `.json` single script & full backup bundles with permission review preview and disabled-by-default safety).
 
 ## Phase 5 — Advanced Functionality & Compatibility
