@@ -31,10 +31,10 @@ Branch: `dev/local-development` (local only — do not push upstream without aut
 
 ## Phase 4 — Graphical Interface (Script Editor, Add-on Manager & Dialogs)
 
-- [ ] Built-in Script Editor UI (syntax highlighting, live validation via `scripts:validate`, enable/disable, log viewer, emergency stop button).
-- [ ] Add-on Manager & Permission Management UI (grant/revoke per-script permissions, variable inspector, active timer viewer).
+- [x] Built-in Script Editor UI with CodeMirror 6 JS syntax highlighting, live validation via `scripts:validate`, enable/disable, console & audit log viewer, and emergency stop button (`client/components/Windows/Scripts.vue`, `client/components/Scripts/*`).
+- [x] Add-on Manager & Permission Management UI with per-script least-privilege checkboxes, risk badges, persistent variable editor, active timer viewer, Aliases & Popups editors, and API Docs / starter examples.
 - [ ] Declarative Custom Dialogs framework for scripts.
-- [ ] Script & configuration import/export (JSON bundle with permission review on import).
+- [x] Script & configuration import/export (`.js` and `.json` single script & full backup bundles with permission review preview and disabled-by-default safety).
 
 ## Phase 5 — Advanced Functionality & Compatibility
 
