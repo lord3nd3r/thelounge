@@ -14,9 +14,9 @@ Branch: `dev/local-development` (local only — do not push upstream without aut
 - [x] Declarative user/channel context menus, custom aliases (`$*`, `$1`…, `{{name}}`), and context variables with built-in and package command precedence (`73ddc9ca`, `b9e57b5f`, `6a7a67e3`).
 - [x] Search-result jump-to-history (up to 100 messages before/after selected timestamp, `2e17bc7d`).
 - [x] Oper WHOIS IP address rendering for numeric 338/378 IPv4/IPv6 (simulated coverage complete; live oper verification pending).
-- [ ] Expand context menus to all targets: nickname lists, PMs, individual chat messages, server/network lists, URLs, chat windows, channel backgrounds.
-- [ ] Support nested submenus, separators, custom icons, conditional visibility, dynamic labels, multi-command actions, and script execution from context menus.
-- [ ] Expand custom aliases with network/channel-specific scoping, autocomplete integration, and script function invocation.
+- [x] Expand context menus to all 8 UI scopes: `user`, `nicklist`, `channel`, `query`, `message`, `network`, `url`, and `chat` (chat window / channel background).
+- [x] Support nested submenus (up to 3 levels with viewport-edge clamping & mobile click-to-expand), separators, allowlisted safe icons, conditional visibility (`when`), dynamic labels, multi-command actions, and isolated script execution via `scripts:invoke` -> QuickJS `MENU` event.
+- [x] Expand custom aliases with network/channel glob scoping, `minArgs`/`maxArgs`, multi-command execution, and `/` slash-command autocomplete integration (preserving built-in & package precedence).
 
 ## Phase 3 — Isolated Native Scripting Engine (Backend Core)
 
