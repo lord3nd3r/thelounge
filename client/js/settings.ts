@@ -164,6 +164,18 @@ const defaultConfig = {
 		default: "[]",
 		sync: "always",
 	},
+	customToolbarButtons: {
+		default: "[]",
+		sync: "always",
+	},
+	customKeybindings: {
+		default: "[]",
+		sync: "always",
+	},
+	customHighlightRules: {
+		default: "[]",
+		sync: "always",
+	},
 };
 
 export const config = normalizeConfig(defaultConfig);

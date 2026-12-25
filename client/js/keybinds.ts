@@ -7,6 +7,12 @@ import isIgnoredKeybind from "./helpers/isIgnoredKeybind";
 import listenForTwoFingerSwipes from "./helpers/listenForTwoFingerSwipes";
 import {ClientChan} from "./types";
 import {ChanType} from "../../shared/types/chan";
+import {
+	eventToKeyCombo,
+	executeQolAction,
+	matchesQolWhen,
+	parseCustomKeybindings,
+} from "./helpers/customQol";
 
 // Switch to the next/previous window in the channel list.
 Mousetrap.bind(["alt+up", "alt+down"], function (e, keys) {
@@ -256,4 +262,55 @@ function scrollIntoViewNicely(el) {
 	// Ideally this would use behavior: "smooth", but that does not consistently work in e.g. Chrome
 	// https://github.com/iamdustan/smoothscroll/issues/28#issuecomment-364061459
 	el.scrollIntoView({block: "center", inline: "nearest"});
+}
+
+// Custom user-defined keyboard shortcuts (synchronized via customKeybindings setting)
+if (typeof window !== "undefined") {
+	window.addEventListener("keydown", function (e: KeyboardEvent) {
+		const target = e.target as HTMLElement | null;
+
+		if (target && target.closest && target.closest(".cm-editor")) {
+			return;
+		}
+
+		const combo = eventToKeyCombo(e);
+
+		if (!combo) {
+			return;
+		}
+
+		const isEditable =
+			target &&
+			(target.tagName === "INPUT" ||
+				target.tagName === "TEXTAREA" ||
+				target.tagName === "SELECT" ||
+				target.isContentEditable);
+
+		if (isEditable) {
+			const isMainInput = target.id === "input";
+			const isMultiMod = (e.altKey && e.shiftKey) || (e.ctrlKey && e.shiftKey);
+
+			if (!isMainInput || !isMultiMod) {
+				return;
+			}
+		}
+
+		const bindings = parseCustomKeybindings(store.state.settings.customKeybindings);
+
+		if (bindings.length === 0) {
+			return;
+		}
+
+		const active = store.state.activeChannel;
+		const match = bindings.find(
+			(kb) =>
+				kb.combo === combo &&
+				matchesQolWhen(kb.when, active?.network.name, active?.channel.name)
+		);
+
+		if (match) {
+			e.preventDefault();
+			executeQolAction(match, active?.network, active?.channel, "keybind");
+		}
+	});
 }

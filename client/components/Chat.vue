@@ -53,6 +53,19 @@
 						:network="network"
 						:channel="channel"
 					/>
+					<div v-if="customToolbarButtons.length > 0" class="chat-custom-toolbar">
+						<button
+							v-for="btn in customToolbarButtons"
+							:key="btn.id"
+							type="button"
+							class="chat-custom-toolbar-btn"
+							:title="btn.tooltip || btn.label"
+							:aria-label="btn.tooltip || btn.label"
+							@click="runToolbarButton(btn)"
+						>
+							{{ btn.label }}
+						</button>
+					</div>
 					<button
 						class="mentions"
 						aria-label="Open your mentions"
@@ -138,6 +151,12 @@ import ListIgnored from "./Special/ListIgnored.vue";
 import {defineComponent, PropType, ref, computed, watch, nextTick, onMounted, Component} from "vue";
 import type {ClientNetwork, ClientChan} from "../js/types";
 import {useStore} from "../js/store";
+import {
+	CustomToolbarButton,
+	executeQolAction,
+	matchesQolWhen,
+	parseCustomToolbarButtons,
+} from "../js/helpers/customQol";
 import {SpecialChanType, ChanType} from "../../shared/types/chan";
 import parseStyle from "../js/helpers/ircmessageparser/parseStyle";
 
@@ -240,6 +259,16 @@ export default defineComponent({
 			});
 		};
 
+		const customToolbarButtons = computed(() =>
+			parseCustomToolbarButtons(store.state.settings.customToolbarButtons).filter((btn) =>
+				matchesQolWhen(btn.when, props.network.name, props.channel.name)
+			)
+		);
+
+		const runToolbarButton = (btn: CustomToolbarButton) => {
+			executeQolAction(btn, props.network, props.channel, "toolbar");
+		};
+
 		const openMentions = (event: any) => {
 			eventbus.emit("mentions:toggle", {
 				event: event,
@@ -284,6 +313,8 @@ export default defineComponent({
 			editTopic,
 			saveTopic,
 			openContextMenu,
+			customToolbarButtons,
+			runToolbarButton,
 			openMentions,
 		};
 	},

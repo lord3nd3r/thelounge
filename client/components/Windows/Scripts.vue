@@ -40,6 +40,7 @@
 			<VariablesTab v-else-if="activeTab === 'variables'" />
 			<TimersTab v-else-if="activeTab === 'timers'" />
 			<DialogsTab v-else-if="activeTab === 'dialogs'" />
+			<QolTab v-else-if="activeTab === 'qol'" />
 			<LogsTab v-else-if="activeTab === 'logs'" />
 			<ApiDocsTab v-else-if="activeTab === 'docs'" @load-example="onLoadExample" />
 		</div>
@@ -55,6 +56,7 @@ import PopupsTab from "../Scripts/PopupsTab.vue";
 import VariablesTab from "../Scripts/VariablesTab.vue";
 import TimersTab from "../Scripts/TimersTab.vue";
 import DialogsTab from "../Scripts/DialogsTab.vue";
+import QolTab from "../Scripts/QolTab.vue";
 import LogsTab from "../Scripts/LogsTab.vue";
 import ApiDocsTab from "../Scripts/ApiDocsTab.vue";
 import {scriptsActions, scriptsState} from "../../js/scriptsStore";
@@ -67,6 +69,7 @@ type ScriptsTabId =
 	| "variables"
 	| "timers"
 	| "dialogs"
+	| "qol"
 	| "logs"
 	| "docs";
 
@@ -80,6 +83,7 @@ export default defineComponent({
 		VariablesTab,
 		TimersTab,
 		DialogsTab,
+		QolTab,
 		LogsTab,
 		ApiDocsTab,
 	},
@@ -94,6 +98,7 @@ export default defineComponent({
 			{id: "variables", label: "Variables", badge: scriptsState.variables.length},
 			{id: "timers", label: "Timers", badge: scriptsState.timers.length},
 			{id: "dialogs", label: "Dialogs", badge: scriptsState.dialogs.length},
+			{id: "qol", label: "Shortcuts & QoL"},
 			{id: "logs", label: "Console & Logs", badge: scriptsState.logs.length},
 			{id: "docs", label: "API & Examples"},
 		]);

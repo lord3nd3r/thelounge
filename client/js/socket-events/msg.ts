@@ -5,6 +5,7 @@ import {switchToChannel} from "../router";
 import {ClientChan, NetChan, ClientMessage} from "../types";
 import {SharedMsg, MessageType} from "../../../shared/types/msg";
 import {ChanType} from "../../../shared/types/chan";
+import {evaluateCustomHighlightRules} from "../helpers/customQol";
 import popSrc from "../../audio/pop.wav?url";
 
 let pop;
@@ -67,12 +68,43 @@ socket.on("msg", function (data) {
 		}
 	}
 
+	let customRuleForceNotify = false;
+
+	if (!data.msg.self && data.msg.text) {
+		const evalResult = evaluateCustomHighlightRules(store.state.settings.customHighlightRules, {
+			network: receivingChannel.network.name,
+			channel: channel.name,
+			nick: data.msg.from?.nick,
+			text: data.msg.text,
+		});
+
+		if (evalResult.matched) {
+			if (evalResult.highlight && !data.msg.highlight) {
+				data.msg.highlight = true;
+
+				if (!isActiveChannel) {
+					channel.highlight = (channel.highlight || 0) + 1;
+				}
+			}
+
+			if (evalResult.notify) {
+				customRuleForceNotify = true;
+			}
+		}
+	}
+
 	channel.messages.push(data.msg);
 
 	if (data.msg.self) {
 		channel.firstUnread = data.msg.id;
 	} else {
-		notifyMessage(data.chan, channel, store.state.activeChannel, data.msg);
+		notifyMessage(
+			data.chan,
+			channel,
+			store.state.activeChannel,
+			data.msg,
+			customRuleForceNotify
+		);
 	}
 
 	let messageLimit = 0;
@@ -108,13 +140,15 @@ function notifyMessage(
 	targetId: number,
 	channel: ClientChan,
 	activeChannel: NetChan | undefined,
-	msg: ClientMessage
+	msg: ClientMessage,
+	forceNotify = false
 ) {
 	if (channel.muted) {
 		return;
 	}
 
 	if (
+		forceNotify ||
 		msg.highlight ||
 		(store.state.settings.notifyAllMessages && msg.type === MessageType.MESSAGE)
 	) {

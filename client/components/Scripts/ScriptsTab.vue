@@ -14,11 +14,11 @@
 
 			<div class="scripts-io-bar">
 				<label class="btn scripts-import-btn">
-					Import .js / .json
+					Import .js / .json / .mrc
 					<input
 						ref="importInput"
 						type="file"
-						accept=".js,.json,application/json,text/javascript"
+						accept=".js,.json,.mrc,.ini,application/json,text/javascript,text/plain"
 						class="scripts-hidden-file"
 						@change="onImportFileSelected"
 					/>
@@ -31,6 +31,24 @@
 				>
 					Export Backup
 				</button>
+				<button type="button" class="btn" @click="showMircPaste = !showMircPaste">
+					{{ showMircPaste ? "Close mIRC Paste" : "Paste .mrc" }}
+				</button>
+			</div>
+
+			<div v-if="showMircPaste" class="scripts-import-preview">
+				<h4>Paste mIRC Script (.mrc)</h4>
+				<textarea
+					v-model="mircPasteText"
+					class="input scripts-code-textarea"
+					rows="6"
+					placeholder="Paste mIRC aliases, menu popups, or on *:TEXT:... remotes here"
+				/>
+				<div class="scripts-action-row">
+					<button type="button" class="btn" @click="previewPastedMirc">
+						Translate &amp; Preview
+					</button>
+				</div>
 			</div>
 
 			<div
@@ -63,6 +81,17 @@
 						<span v-else class="scripts-muted">(no permissions)</span>
 					</li>
 				</ul>
+				<p v-if="importedAliasCount > 0 || importedPopupCount > 0" class="scripts-muted">
+					Extracted from mIRC: {{ importedAliasCount }} alias(es),
+					{{ importedPopupCount }} popup(s).
+				</p>
+				<label
+					v-if="importedAliasCount > 0 || importedPopupCount > 0"
+					class="scripts-checkbox-row"
+				>
+					<input v-model="mergeMircExtras" type="checkbox" />
+					<span>Merge extracted aliases &amp; popups into my synchronized settings</span>
+				</label>
 				<p v-if="importPreview.variables.length > 0" class="scripts-muted">
 					+ {{ importPreview.variables.length }} variable(s)
 				</p>
@@ -294,6 +323,7 @@
 import {computed, defineComponent, PropType, reactive, ref, watch} from "vue";
 import {ScriptPermission, ScriptRecord} from "../../../shared/types/scripting";
 import {scriptsActions, scriptsState} from "../../js/scriptsStore";
+import {useStore} from "../../js/store";
 import {
 	buildBackupBundleJson,
 	buildScriptExportJson,
@@ -334,7 +364,24 @@ export default defineComponent({
 		const selectedId = ref<string | null>(null);
 		const importInput = ref<HTMLInputElement | null>(null);
 		const importPreview = ref<ImportParseResult | null>(null);
+		const store = useStore();
 		const grantImportedPermissions = ref(false);
+		const showMircPaste = ref(false);
+		const mircPasteText = ref("");
+		const mergeMircExtras = ref(true);
+		const importedAliasCount = computed(() =>
+			importPreview.value?.translatedAliases
+				? Object.keys(importPreview.value.translatedAliases).length
+				: 0
+		);
+		const importedPopupCount = computed(() =>
+			importPreview.value?.translatedPopups ? importPreview.value.translatedPopups.length : 0
+		);
+
+		const previewPastedMirc = () => {
+			grantImportedPermissions.value = false;
+			importPreview.value = parseImportedScripts("pasted-script.mrc", mircPasteText.value);
+		};
 
 		const draft = reactive<{
 			id?: string;
@@ -520,8 +567,50 @@ export default defineComponent({
 				scriptsActions.setVariable(variable.key, variable.value);
 			}
 
+			if (mergeMircExtras.value && importPreview.value.translatedAliases) {
+				let existingAliases: Record<string, unknown> = {};
+
+				try {
+					existingAliases = JSON.parse(
+						store.state.settings.customAliases || "{}"
+					) as Record<string, unknown>;
+				} catch {
+					existingAliases = {};
+				}
+
+				const mergedAliases = {
+					...existingAliases,
+					...importPreview.value.translatedAliases,
+				};
+				void store.dispatch("settings/update", {
+					name: "customAliases",
+					value: JSON.stringify(mergedAliases, null, 2),
+					sync: true,
+				});
+			}
+
+			if (mergeMircExtras.value && importPreview.value.translatedPopups) {
+				let existingPopups: unknown[] = [];
+
+				try {
+					const parsed = JSON.parse(store.state.settings.customContextMenus || "[]");
+					existingPopups = Array.isArray(parsed) ? parsed : [];
+				} catch {
+					existingPopups = [];
+				}
+
+				const mergedPopups = [...existingPopups, ...importPreview.value.translatedPopups];
+				void store.dispatch("settings/update", {
+					name: "customContextMenus",
+					value: JSON.stringify(mergedPopups, null, 2),
+					sync: true,
+				});
+			}
+
 			importPreview.value = null;
 			grantImportedPermissions.value = false;
+			showMircPaste.value = false;
+			mircPasteText.value = "";
 		};
 
 		const cancelImport = () => {
@@ -551,6 +640,12 @@ export default defineComponent({
 			exportBackup,
 			onImportFileSelected,
 			confirmImport,
+			showMircPaste,
+			mircPasteText,
+			mergeMircExtras,
+			importedAliasCount,
+			importedPopupCount,
+			previewPastedMirc,
 			cancelImport,
 		};
 	},

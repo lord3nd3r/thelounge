@@ -5,6 +5,11 @@ import {
 	ScriptSaveInput,
 	ScriptVariableEntry,
 } from "../../../shared/types/scripting";
+import {
+	MircTranslatedAliasEntry,
+	MircTranslatedPopup,
+	translateMircScript,
+} from "../../../shared/scripting/mircTranslator";
 
 export type ScriptPermissionMeta = {
 	id: ScriptPermission;
@@ -66,6 +71,13 @@ export const SCRIPT_PERMISSION_META: readonly ScriptPermissionMeta[] = [
 		description:
 			"Allow opening declarative modal dialogs, custom panels, and toast notifications.",
 		risk: "low",
+	},
+	{
+		id: "net:http",
+		label: "Outbound HTTPS & Webhooks",
+		description:
+			"Allow SSRF-protected outbound HTTPS requests (public IPs only, no redirects, rate-limited).",
+		risk: "high",
 	},
 ];
 
@@ -227,6 +239,8 @@ export type ImportedScriptPreview = {
 export type ImportParseResult = {
 	scripts: ImportedScriptPreview[];
 	variables: {key: string; value: unknown}[];
+	translatedAliases?: Record<string, MircTranslatedAliasEntry>;
+	translatedPopups?: MircTranslatedPopup[];
 	warnings: string[];
 	errors: string[];
 };
@@ -243,6 +257,43 @@ export function parseImportedScripts(filename: string, rawText: string): ImportP
 	}
 
 	const lowerName = filename.toLowerCase();
+
+	if (lowerName.endsWith(".mrc") || lowerName.endsWith(".ini")) {
+		const baseName = filename.replace(/\.(mrc|ini)$/i, "").trim() || "Imported mIRC Script";
+		const translated = translateMircScript(rawText, baseName.slice(0, 80));
+
+		if (translated.scriptCode) {
+			scripts.push({
+				name: translated.name,
+				description: "Translated from mIRC file " + filename,
+				code: translated.scriptCode,
+				requestedPermissions: translated.suggestedPermissions,
+			});
+		}
+
+		warnings.push(...translated.warnings);
+
+		if (
+			!translated.scriptCode &&
+			translated.stats.aliasCount === 0 &&
+			translated.stats.popupCount === 0
+		) {
+			errors.push("No supported mIRC aliases, popups, or remote events were found.");
+		} else {
+			warnings.push(
+				"Translated mIRC scripts start disabled with zero permissions until you review and opt in."
+			);
+		}
+
+		return {
+			scripts,
+			variables,
+			translatedAliases: translated.stats.aliasCount > 0 ? translated.aliases : undefined,
+			translatedPopups: translated.stats.popupCount > 0 ? translated.popups : undefined,
+			warnings,
+			errors,
+		};
+	}
 
 	if (lowerName.endsWith(".js")) {
 		const baseName = filename.replace(/\.js$/i, "").trim() || "Imported Script";
