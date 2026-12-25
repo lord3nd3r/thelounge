@@ -3,6 +3,7 @@
 @import "fontawesome.css";
 @import "../../node_modules/primer-tooltips/build/build.css";
 @import "settings.css";
+@import "scripts.css";
 
 /* Allow tooltips via data-tooltip instead of aria-label to avoid
    duplicating accessible names on wrapper + child elements */
@@ -415,6 +416,8 @@ p {
 #footer .connect::before { content: "\f067"; /* http://fontawesome.io/icon/plus/ */ }
 
 #footer .settings::before { content: "\f013"; /* http://fontawesome.io/icon/cog/ */ }
+
+#footer .scripts::before { content: "\f121"; /* http://fontawesome.io/icon/code/ */ }
 
 #footer .help::before { content: "\f059"; /* http://fontawesome.io/icon/question/ */ }
 

@@ -60,6 +60,20 @@
 						@keypress.enter="navigate"
 					></button> </router-link
 			></span>
+			<span class="tooltipped tooltipped-n tooltipped-no-touch" aria-label="Scripts"
+				><router-link
+					v-slot:default="{navigate, isActive}"
+					to="/scripts"
+					role="tab"
+					aria-controls="scripts"
+				>
+					<button
+						:class="['icon', 'scripts', {active: isActive}]"
+						:aria-selected="isActive"
+						@click="navigate"
+						@keypress.enter="navigate"
+					></button> </router-link
+			></span>
 			<span
 				class="tooltipped tooltipped-n tooltipped-no-touch"
 				:aria-label="
