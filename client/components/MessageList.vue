@@ -411,6 +411,18 @@ export default defineComponent({
 			() => {
 				props.channel.scrolledToBottom = true;
 
+				// The messages.length watcher does not fire when switching between
+				// channels that hold the same number of messages, so scroll to the
+				// bottom explicitly once the new channel's messages are rendered.
+				// Skip this when opening a search result, which jumps to a message.
+				void nextTick(() => {
+					if (route.query.jumpTime !== undefined) {
+						return;
+					}
+
+					jumpToBottom();
+				});
+
 				// Re-add the intersection observer to trigger the check again on channel switch
 				// Otherwise if last channel had the button visible, switching to a new channel won't trigger the history
 				if (historyObserver.value && loadMoreButton.value) {
