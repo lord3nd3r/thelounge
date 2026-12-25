@@ -15,6 +15,7 @@ export const PERMISSION_DESCRIPTIONS: Record<ScriptPermission, string> = {
 	"events:raw": "Subscribe to raw IRC protocol events",
 	"scripts:ipc": "Emit and listen to messages on the user's inter-script event bus",
 	"ui:dialogs": "Open declarative modal dialogs, custom panels, and toast notifications",
+	"net:http": "Make SSRF-protected outbound HTTPS requests and webhook calls",
 };
 
 const VALID_PERMISSIONS = new Set<string>(ALL_SCRIPT_PERMISSIONS);

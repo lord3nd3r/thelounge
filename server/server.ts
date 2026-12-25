@@ -943,9 +943,14 @@ function initializeClient(
 			}
 
 			if (
-				["customAliases", "contextVariables", "customContextMenus"].includes(
-					newSetting.name
-				) &&
+				[
+					"customAliases",
+					"contextVariables",
+					"customContextMenus",
+					"customToolbarButtons",
+					"customKeybindings",
+					"customHighlightRules",
+				].includes(newSetting.name) &&
 				(typeof newSetting.value !== "string" || newSetting.value.length > 32_768)
 			) {
 				return;

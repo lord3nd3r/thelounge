@@ -23,3 +23,4 @@ export {
 	MAX_OPEN_DIALOGS_PER_USER,
 	MAX_CONTROLS_PER_DIALOG,
 } from "./dialogs";
+export * from "./httpClient";

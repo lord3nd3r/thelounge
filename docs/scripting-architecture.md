@@ -164,3 +164,17 @@ Every script receives a frozen global `lounge` object:
 - All installed Node.js packages under `packages/*` (including `irc-now-playing`) retain full `PublicClient` and command registration precedence.
 - Declarative `customAliases`, `contextVariables`, and `customContextMenus` continue working without modification.
 - Scripting hooks are strictly additive and isolated behind `try/catch` boundaries so scripting errors can never disrupt core IRC message delivery.
+
+## SSRF-Protected Outbound HTTPS (`net:http`)
+
+- Scripts requesting `net:http` (high-risk, disabled by default) may call `lounge.http.request`, `lounge.http.get`, and `lounge.http.post`.
+- Strict SSRF validation (`server/plugins/scripting/httpClient.ts`):
+  - Only `https://` URLs without embedded credentials are permitted.
+  - Hostnames are resolved via `dns.promises.lookup({all: true})` and rejected if **any** resolved IP falls in loopback, RFC1918 private, CGNAT (`100.64.0.0/10`), link-local / cloud metadata (`169.254.0.0/16`), multicast, unspecified, IPv6 ULA (`fc00::/7`), IPv6 link-local (`fe80::/10`), or IPv4-mapped IPv6 (`::ffff:*`) ranges.
+  - Automatic redirects are disabled (`redirect: "manual"`) so redirect targets cannot bypass IP validation.
+  - Bounded request body (32 KiB), response body (64 KiB), timeout (5 s default / 10 s cap), and per-script rate limit (10 requests/min).
+  - Non-blocking delivery: `lounge.http.*` returns a `requestId` synchronously and dispatches `HTTP_RESPONSE` exclusively back to the owning script.
+
+## mIRC & HexChat Compatibility
+
+See `docs/mirc-hexchat-compatibility.md` for supported `.mrc` / `.ini` alias, popup, and remote event translation rules and HexChat API equivalents.

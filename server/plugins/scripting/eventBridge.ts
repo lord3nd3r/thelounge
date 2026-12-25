@@ -77,6 +77,12 @@ export function matchesEventFilter(
 		}
 	}
 
+	if (filter.tag) {
+		if (payload.tag !== filter.tag) {
+			return false;
+		}
+	}
+
 	if (filter.dialogId) {
 		if (payload.dialogId !== filter.dialogId) {
 			return false;

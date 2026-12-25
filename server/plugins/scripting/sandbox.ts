@@ -339,6 +339,7 @@ export type SandboxHostBridge = {
 	uiUpdateDialog: (dialogId: string, patch: unknown) => boolean;
 	uiCloseDialog: (dialogId: string) => boolean;
 	uiNotify: (spec: unknown) => string;
+	httpRequest: (opts: unknown) => string;
 	onRegisterEvent: (
 		listenerId: string,
 		eventType: ScriptEventType,
@@ -996,6 +997,44 @@ export class ScriptSandboxInstance {
 			vm.setProp(loungeObj, "ui", uiObj);
 		} finally {
 			uiObj.dispose();
+		}
+
+		// lounge.http (SSRF-protected async HTTPS client; results delivered via HTTP_RESPONSE event)
+		const httpObj = vm.newObject();
+
+		setFn(httpObj, "request", (optsH) => {
+			const opts = optsH ? sanitizeValue(vm.dump(optsH)) : null;
+			const reqId = this.bridge.httpRequest(opts);
+			return vm.newString(reqId);
+		});
+
+		setFn(httpObj, "get", (urlH, optsH) => {
+			const url = urlH ? String(vm.dump(urlH)) : "";
+			const extra = optsH ? sanitizeValue(vm.dump(optsH)) : {};
+			const opts =
+				extra && typeof extra === "object"
+					? {...(extra as Record<string, unknown>), url, method: "GET"}
+					: {url, method: "GET"};
+			const reqId = this.bridge.httpRequest(opts);
+			return vm.newString(reqId);
+		});
+
+		setFn(httpObj, "post", (urlH, bodyH, optsH) => {
+			const url = urlH ? String(vm.dump(urlH)) : "";
+			const body = bodyH !== undefined ? sanitizeValue(vm.dump(bodyH)) : undefined;
+			const extra = optsH ? sanitizeValue(vm.dump(optsH)) : {};
+			const opts =
+				extra && typeof extra === "object"
+					? {...(extra as Record<string, unknown>), url, method: "POST", body}
+					: {url, method: "POST", body};
+			const reqId = this.bridge.httpRequest(opts);
+			return vm.newString(reqId);
+		});
+
+		try {
+			vm.setProp(loungeObj, "http", httpObj);
+		} finally {
+			httpObj.dispose();
 		}
 
 		// Attach frozen lounge global

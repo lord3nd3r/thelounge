@@ -24,6 +24,7 @@ import {
 	sanitizeDialogValues,
 	sanitizeNotificationSpec,
 } from "./dialogs";
+import {sanitizeHttpRequestOptions, ScriptHttpClient} from "./httpClient";
 import {matchesEventFilter} from "./eventBridge";
 import {hasPermission, normalizePermissions} from "./permissions";
 import {RateLimiterOptions, RecursionGuard, ScriptRateLimiter} from "./rateLimiter";
@@ -59,6 +60,7 @@ export type ScriptManagerOptions = {
 	sandboxLimits?: SandboxLimits;
 	minTimerMs?: number;
 	maxConsecutiveErrors?: number;
+	httpClient?: ScriptHttpClient;
 	maxRecursionDepth?: number;
 };
 
@@ -92,6 +94,7 @@ export class ScriptManager {
 	private readonly client: ScriptClientHost;
 	private readonly storage: ScriptStorage;
 	private readonly rateLimiter: ScriptRateLimiter;
+	private readonly httpClient: ScriptHttpClient;
 	private readonly recursionGuard: RecursionGuard;
 	private readonly sandboxLimits: SandboxLimits;
 	private readonly minTimerMs: number;
@@ -111,6 +114,7 @@ export class ScriptManager {
 		this.client = client;
 		this.storage = new ScriptStorage(client.name, options.storage);
 		this.rateLimiter = new ScriptRateLimiter(options.rateLimiter);
+		this.httpClient = options.httpClient ?? new ScriptHttpClient();
 		this.recursionGuard = new RecursionGuard(options.maxRecursionDepth ?? 4);
 		this.sandboxLimits = options.sandboxLimits ?? {};
 		this.minTimerMs = Math.max(10, options.minTimerMs ?? DEFAULT_MIN_TIMER_MS);
@@ -684,6 +688,9 @@ export class ScriptManager {
 				},
 				uiNotify: (spec) => {
 					return this.sendScriptNotification(script.id, spec);
+				},
+				httpRequest: (opts) => {
+					return this.executeScriptHttpRequest(script.id, opts);
 				},
 				onRegisterEvent: (listenerId, eventType, filter) => {
 					if (eventType === "RAW") {
@@ -1289,5 +1296,87 @@ export class ScriptManager {
 		if (this.logs.length > MAX_LOG_ENTRIES) {
 			this.logs.splice(0, this.logs.length - MAX_LOG_ENTRIES);
 		}
+	}
+
+	private executeScriptHttpRequest(scriptId: string, rawOpts: unknown): string {
+		const script = this.requirePermission(scriptId, "net:http");
+		this.httpClient.checkRateLimit(scriptId);
+		const sanitized = sanitizeHttpRequestOptions(rawOpts);
+		const requestId = crypto.randomUUID();
+
+		this.appendLog(
+			script.id,
+			script.name,
+			"audit",
+			"HTTP " + sanitized.method + " " + sanitized.url.origin + sanitized.url.pathname,
+			{requestId, tag: sanitized.tag}
+		);
+
+		void this.httpClient.execute(requestId, sanitized).then((response) => {
+			if (this.disposed) {
+				return;
+			}
+
+			if (response.error) {
+				this.appendLog(
+					script.id,
+					script.name,
+					"warn",
+					"HTTP request " + requestId + " failed: " + response.error,
+					{requestId, tag: response.tag}
+				);
+			}
+
+			const payload: ScriptEventPayload = {
+				type: "HTTP_RESPONSE",
+				timestamp: Date.now(),
+				requestId: response.requestId,
+				tag: response.tag,
+				ok: response.ok,
+				status: response.status,
+				headers: response.headers,
+				body: response.body,
+				error: response.error,
+			};
+
+			this.dispatchEventToScript(scriptId, payload);
+		});
+
+		return requestId;
+	}
+
+	private dispatchEventToScript(scriptId: string, payload: ScriptEventPayload): void {
+		this.recursionGuard.run("event", () => {
+			const listeners = Array.from(this.eventListeners.values());
+
+			for (const listener of listeners) {
+				if (listener.scriptId !== scriptId || listener.eventType !== payload.type) {
+					continue;
+				}
+
+				const script = this.storage.getScript(listener.scriptId);
+
+				if (!script || !script.enabled) {
+					continue;
+				}
+
+				if (!matchesEventFilter(listener.filter, payload)) {
+					continue;
+				}
+
+				const runtime = this.runtimes.get(listener.scriptId);
+
+				if (!runtime) {
+					continue;
+				}
+
+				if (runtime.isDisposed()) {
+					continue;
+				}
+
+				const outcome = runtime.invokeEventListener(listener.id, payload);
+				this.handleExecutionOutcome(listener.scriptId, outcome, "http:response");
+			}
+		});
 	}
 }

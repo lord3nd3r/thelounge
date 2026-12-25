@@ -7,6 +7,7 @@ export const ALL_SCRIPT_PERMISSIONS = [
 	"events:raw",
 	"scripts:ipc",
 	"ui:dialogs",
+	"net:http",
 ] as const;
 
 export type ScriptPermission = typeof ALL_SCRIPT_PERMISSIONS[number];
@@ -33,6 +34,7 @@ export const ALL_SCRIPT_EVENT_TYPES = [
 	"INPUT",
 	"MENU",
 	"DIALOG",
+	"HTTP_RESPONSE",
 ] as const;
 
 export type ScriptEventType = typeof ALL_SCRIPT_EVENT_TYPES[number];
@@ -47,6 +49,7 @@ export type ScriptEventFilter = {
 	action?: string;
 	scope?: string;
 	dialogId?: string;
+	tag?: string;
 };
 
 export type ScriptRecord = {
@@ -148,6 +151,13 @@ export type ScriptEventPayload = {
 	kind?: ScriptDialogInteractionKind;
 	controlId?: string;
 	values?: Record<string, string | boolean>;
+	requestId?: string;
+	tag?: string;
+	ok?: boolean;
+	status?: number;
+	headers?: Record<string, string>;
+	body?: string;
+	error?: string;
 };
 
 export type ScriptInvokePayload = {
@@ -256,4 +266,23 @@ export type ScriptNotificationPayload = {
 	level: ScriptNotificationLevel;
 	timeoutMs: number;
 	timestamp: number;
+};
+
+export type ScriptHttpRequestOptions = {
+	url: string;
+	method?: string;
+	headers?: Record<string, string>;
+	body?: unknown;
+	timeoutMs?: number;
+	tag?: string;
+};
+
+export type ScriptHttpResponsePayload = {
+	requestId: string;
+	tag?: string;
+	ok: boolean;
+	status: number;
+	headers: Record<string, string>;
+	body: string;
+	error?: string;
 };
