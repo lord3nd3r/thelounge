@@ -2,6 +2,7 @@ import crypto from "crypto";
 import Network from "../../models/network";
 import {
 	ScriptEventFilter,
+	ScriptInvokePayload,
 	ScriptEventPayload,
 	ScriptEventType,
 	ScriptLogEntry,
@@ -369,6 +370,83 @@ export class ScriptManager {
 
 	clearTimer(timerId: string): boolean {
 		return this.clearTimerInternal(timerId);
+	}
+
+	invokeScriptMenuAction(input: ScriptInvokePayload): number {
+		if (this.disposed || !input || typeof input.action !== "string" || !input.action.trim()) {
+			return 0;
+		}
+
+		const action = input.action.trim().slice(0, 128);
+		const scope = typeof input.scope === "string" ? input.scope.trim().slice(0, 32) : "user";
+		const targetScriptId =
+			typeof input.scriptId === "string" && input.scriptId.trim()
+				? input.scriptId.trim()
+				: undefined;
+
+		const payload: ScriptEventPayload = {
+			type: "MENU",
+			timestamp: Date.now(),
+			action,
+			scope,
+			network: typeof input.network === "string" ? input.network.slice(0, 128) : undefined,
+			networkUuid:
+				typeof input.networkUuid === "string" ? input.networkUuid.slice(0, 128) : undefined,
+			channel: typeof input.channel === "string" ? input.channel.slice(0, 128) : undefined,
+			target: typeof input.channel === "string" ? input.channel.slice(0, 128) : undefined,
+			nick: typeof input.nick === "string" ? input.nick.slice(0, 128) : undefined,
+			me: typeof input.me === "string" ? input.me.slice(0, 128) : undefined,
+			selfNick: typeof input.me === "string" ? input.me.slice(0, 128) : undefined,
+			text: typeof input.text === "string" ? input.text.slice(0, 2048) : undefined,
+			url: typeof input.url === "string" ? input.url.slice(0, 2048) : undefined,
+			msgid: typeof input.msgid === "string" ? input.msgid.slice(0, 128) : undefined,
+		};
+
+		let invoked = 0;
+		const guardResult = this.recursionGuard.run("event", () => {
+			const listeners = Array.from(this.eventListeners.values());
+
+			for (const listener of listeners) {
+				if (listener.eventType !== "MENU") {
+					continue;
+				}
+
+				if (targetScriptId && listener.scriptId !== targetScriptId) {
+					continue;
+				}
+
+				const script = this.storage.getScript(listener.scriptId);
+
+				if (!script || !script.enabled) {
+					continue;
+				}
+
+				if (!matchesEventFilter(listener.filter, payload)) {
+					continue;
+				}
+
+				const runtime = this.runtimes.get(listener.scriptId);
+
+				if (!runtime || runtime.isDisposed()) {
+					continue;
+				}
+
+				invoked++;
+				const outcome = runtime.invokeEventListener(listener.id, payload);
+				this.handleExecutionOutcome(listener.scriptId, outcome, `menu:${action}`);
+			}
+		});
+
+		if (!guardResult.executed) {
+			this.appendLog(
+				"system",
+				"System",
+				"audit",
+				`Recursion depth limit reached for MENU:${action}`
+			);
+		}
+
+		return invoked;
 	}
 
 	dispatchEvent(eventType: ScriptEventType, payload: ScriptEventPayload) {

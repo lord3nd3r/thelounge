@@ -25,7 +25,11 @@ import {SharedChan, ChanType} from "../shared/types/chan";
 import {SharedNetwork} from "../shared/types/network";
 import {ClientToServerEvents, ServerToClientEvents} from "../shared/types/socket-events";
 import events from "./plugins/irc-events";
-import {expandAlias, expandContextVariables, parseJsonObject} from "./plugins/inputs/customization";
+import {
+	expandContextVariables,
+	parseJsonObject,
+	resolveAliasCommands,
+} from "./plugins/inputs/customization";
 import {normalizePushSubscription} from "./plugins/webpushSubscription";
 import {
 	attachScriptingIrcEvents,
@@ -497,26 +501,27 @@ class Client {
 			aliasDepth < 8 &&
 			!inputs.userInputs.has(cmd) &&
 			!inputs.pluginCommands.has(cmd) &&
-			typeof aliases[cmd] === "string" &&
-			(aliases[cmd] as string).length <= 512 &&
-			!/[\r\n]/.test(aliases[cmd] as string)
+			Object.prototype.hasOwnProperty.call(aliases, cmd)
 		) {
 			const variables = parseJsonObject(client.config.clientSettings.contextVariables);
 			const context = expandContextVariables(variables, {
 				nick: target.network.nick,
+				me: target.network.nick,
 				channel: target.chan.name,
 				network: target.network.name,
 				args: args.join(" "),
 				target: target.chan.name,
 				...Object.fromEntries(args.map((arg, index) => [`arg${index + 1}`, arg])),
 			});
-			const expanded = expandAlias(aliases[cmd] as string, args, context);
+			const expandedCommands = resolveAliasCommands(aliases, cmd, args, context);
 
-			if (expanded.trim() && expanded.length <= 2048 && !/[\r\n]/.test(expanded)) {
-				this.inputLine({...data, text: `/${expanded}`}, aliasDepth + 1);
+			if (expandedCommands && expandedCommands.length > 0) {
+				for (const expanded of expandedCommands) {
+					this.inputLine({...data, text: `/${expanded}`}, aliasDepth + 1);
+				}
+
+				return;
 			}
-
-			return;
 		}
 
 		const irc = target.network.irc;

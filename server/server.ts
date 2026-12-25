@@ -893,6 +893,14 @@ function initializeClient(
 		client.emit("scripts:timers", client.scriptManager.listTimers());
 	});
 
+	socket.on("scripts:invoke", (data) => {
+		if (!_.isPlainObject(data) || typeof data.action !== "string") {
+			return;
+		}
+
+		client.scriptManager.invokeScriptMenuAction(data);
+	});
+
 	if (!Config.values.public) {
 		socket.on("setting:set", (newSetting) => {
 			if (!_.isPlainObject(newSetting)) {

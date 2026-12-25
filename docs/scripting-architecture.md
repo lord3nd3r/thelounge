@@ -98,7 +98,7 @@ The event bridge (`server/plugins/scripting/eventBridge.ts`) attaches non-invasi
 
 ### Supported Events
 
-`CONNECT`, `DISCONNECT`, `JOIN`, `PART`, `QUIT`, `KICK`, `NICK`, `TEXT`, `ACTION`, `NOTICE`, `PRIVMSG`, `MODE`, `TOPIC`, `INVITE`, `CTCP`, `CTCPREPLY`, `RAW`, `TIMER`, `INPUT`.
+`CONNECT`, `DISCONNECT`, `JOIN`, `PART`, `QUIT`, `KICK`, `NICK`, `TEXT`, `ACTION`, `NOTICE`, `PRIVMSG`, `MODE`, `TOPIC`, `INVITE`, `CTCP`, `CTCPREPLY`, `RAW`, `TIMER`, `INPUT`, `MENU` (triggered via `scripts:invoke` from custom context menu actions).
 
 Note: Incoming `privmsg` events emit both `PRIVMSG` and `TEXT` so scripts can use either mIRC-style `TEXT` or IRC-style `PRIVMSG`. `RAW` events are only delivered to scripts holding `events:raw`.
 

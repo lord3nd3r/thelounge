@@ -71,6 +71,18 @@ export function matchesEventFilter(
 		}
 	}
 
+	if (filter.action) {
+		if (payload.action?.toLowerCase() !== filter.action.toLowerCase()) {
+			return false;
+		}
+	}
+
+	if (filter.scope) {
+		if (payload.scope?.toLowerCase() !== filter.scope.toLowerCase()) {
+			return false;
+		}
+	}
+
 	const searchableText = payload.text ?? payload.raw ?? "";
 
 	if (filter.contains) {

@@ -8,6 +8,7 @@ import {SharedChangelogData} from "./changelog";
 import {SharedConfiguration, LockedSharedConfiguration} from "./config";
 import {SearchResponse, SearchQuery} from "./storage";
 import {
+	ScriptInvokePayload,
 	ScriptLogEntry,
 	ScriptLogLevel,
 	ScriptRecord,
@@ -223,6 +224,7 @@ interface ClientToServerEvents {
 	"scripts:vars:delete": EventHandler<{key: string}>;
 	"scripts:timers:list": EventHandler<{scriptId?: string}>;
 	"scripts:timers:clear": EventHandler<{timerId: string}>;
+	"scripts:invoke": EventHandler<ScriptInvokePayload>;
 }
 
 interface InterServerEvents {}

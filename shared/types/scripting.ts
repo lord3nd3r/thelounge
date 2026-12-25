@@ -30,6 +30,7 @@ export const ALL_SCRIPT_EVENT_TYPES = [
 	"RAW",
 	"TIMER",
 	"INPUT",
+	"MENU",
 ] as const;
 
 export type ScriptEventType = typeof ALL_SCRIPT_EVENT_TYPES[number];
@@ -41,6 +42,8 @@ export type ScriptEventFilter = {
 	contains?: string;
 	regex?: string;
 	regexFlags?: string;
+	action?: string;
+	scope?: string;
 };
 
 export type ScriptRecord = {
@@ -131,4 +134,23 @@ export type ScriptEventPayload = {
 	ctcpType?: string;
 	timerId?: string;
 	timerName?: string;
+	action?: string;
+	scope?: string;
+	url?: string;
+	msgid?: string;
+	me?: string;
+};
+
+export type ScriptInvokePayload = {
+	scriptId?: string;
+	action: string;
+	scope: string;
+	network?: string;
+	networkUuid?: string;
+	channel?: string;
+	nick?: string;
+	me?: string;
+	text?: string;
+	url?: string;
+	msgid?: string;
 };
