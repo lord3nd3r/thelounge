@@ -30,12 +30,13 @@
 
 ## Remaining requirements and verification
 
-1. Locate the original project brief. No brief or phase plan was found in the checkout or conversation; acceptance criteria may therefore be incomplete.
-2. Verify settings persistence/sync and menu ergonomics in a browser. Settings sync/local persistence, alias arguments, built-in precedence, bounded alias chains, context-variable expansion, and menu command dispatch now have focused tests.
-3. Decide from the brief whether the data-only templates satisfy “scripting architecture.” If executable scripting is required, specify sandbox, permissions, lifecycle, compatibility, and errors before adding it.
-4. **IRC operator WHOIS/IP needs live verification** with authorized operator and ordinary-user accounts on the intended daemon. Simulated 338/378 and IPv4/IPv6 rendering tests pass; daemon policy may hide addresses.
-5. Finish the security review by checking production reverse-proxy configuration and reviewing customization persistence/sync and the ipinfo.io link. Dependency audit has 0 high/critical/low and 6 moderate advisories, all in `css-what`; see the completed dependency review above. Link preview code documents an SSRF risk and is disabled by default (`defaults/config.js`). Session, upload, push, and login-throttle findings are recorded above.
-6. Browser and Windows/macOS verification remain outstanding.
+1. Locate the original project brief and confirm acceptance criteria. No brief or phase plan was found in the checkout or conversation.
+2. Verify settings persistence/sync and menu ergonomics in a browser. Unit coverage exists for settings sync/local persistence, alias arguments, built-in precedence, bounded alias chains, context-variable expansion, and menu command dispatch.
+3. Decide from the brief whether data-only templates satisfy “scripting architecture.” If executable scripting is required, define its sandbox, permissions, lifecycle, compatibility, and errors before implementation.
+4. **Verify IRC operator WHOIS/IP live** with authorized operator and ordinary-user accounts on the intended daemon. Simulated 338/378 and IPv4/IPv6 rendering tests pass; daemon policy may hide addresses.
+5. Finish security review by checking production reverse-proxy configuration, customization persistence/sync, and the ipinfo.io link. The audit has 0 high/critical/low and 6 moderate `css-what` advisories; current app selectors are static. Link prefetch has a documented SSRF risk and defaults off. Session, upload, push, and login-throttle findings are recorded above.
+6. Rerun the two external-fetch tests in a network-enabled environment: the thumbnail test in `test/plugins/storage.ts` and basic URL metadata test in `test/plugins/link.ts`.
+7. Complete browser acceptance and Windows/macOS verification.
 
 ## Architecture
 
@@ -48,9 +49,9 @@
 ## Constraints
 
 - Keep commits and artifacts local. Do not push, publish, or deploy.
-- Preserve branch and prior commits. Current handoff edits are uncommitted; keep any follow-up commit local.
+- Preserve branch and prior commits. Current working tree is clean; keep any follow-up commits local.
 - Never evaluate user-provided JavaScript in customization without a separately defined and reviewed security model.
 
 ## Resume checkpoint
 
-The immediate next action is to review and locally commit pending login-throttle changes and tests after final verification. Then run the two external-fetch tests where outbound access is available, and complete browser/native verification when those environments are available. IRC operator WHOIS/IP remains specifically **unverified live**.
+Resume at TODO items 1–7. The last local commit is `9853efb4` (`security: rate limit password authentication attempts`) and the working tree is clean. The next environment-independent task is to confirm deployment reverse-proxy assumptions; the next environment-dependent tasks are the two external-fetch tests, browser/native checks, and live IRC WHOIS verification.

@@ -9,7 +9,7 @@ Read this and `TODO.md`, then inspect `git status -sb` and `git diff`. Preserve 
 - Customization feature batch is locally committed as `73ddc9ca`.
 - Search-result navigation is locally committed as `2e17bc7d`.
 - Alias/context menu integration tests and the 32 KiB server-side customization-setting bound are locally committed as `29b77259`.
-- Dependency-hardening commits are `14cd40c3` and `c57c0433`. The `file-type` migration, upload/push hardening, tests, and lockfile are uncommitted; preserve and commit locally after review.
+- Dependency-hardening commits are `14cd40c3` and `c57c0433`; subsequent local security commits are `1ae45088`, `3c57123f`, and `9853efb4`. The working tree is clean.
 - The original project brief was not found; locate it if available and check acceptance criteria against it.
 
 ## Implemented search navigation
@@ -53,9 +53,9 @@ Relevant files:
 
 ## Next exact steps
 
-1. Review and locally commit pending login-throttle code/tests and handoff updates; the broader checks just passed.
-2. Verify deployment proxy configuration and rerun the two external-fetch tests in a network-enabled environment.
-3. Continue from `TODO.md`: verify browser menu ergonomics, perform live WHOIS verification with authorized accounts, and complete cross-platform checks.
+1. Continue from the seven outstanding items in `TODO.md`; no changes are currently uncommitted.
+2. Verify deployment proxy configuration and, when access is available, rerun the two external-fetch tests.
+3. Complete browser menu ergonomics, live WHOIS verification with authorized accounts, and Windows/macOS checks.
 
 ## Previous customization details
 
