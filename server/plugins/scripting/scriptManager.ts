@@ -1,7 +1,10 @@
 import crypto from "crypto";
 import Network from "../../models/network";
 import {
+	ScriptDialogDefinition,
+	ScriptDialogInteraction,
 	ScriptEventFilter,
+	ScriptNotificationPayload,
 	ScriptInvokePayload,
 	ScriptEventPayload,
 	ScriptEventType,
@@ -14,6 +17,13 @@ import {
 	ScriptValidationResult,
 	ScriptVariableEntry,
 } from "../../../shared/types/scripting";
+import {
+	MAX_OPEN_DIALOGS_PER_USER,
+	sanitizeDialogPatch,
+	sanitizeDialogSpec,
+	sanitizeDialogValues,
+	sanitizeNotificationSpec,
+} from "./dialogs";
 import {matchesEventFilter} from "./eventBridge";
 import {hasPermission, normalizePermissions} from "./permissions";
 import {RateLimiterOptions, RecursionGuard, ScriptRateLimiter} from "./rateLimiter";
@@ -40,6 +50,7 @@ export type ScriptClientHost = {
 	name?: string;
 	networks: Network[];
 	inputLine: (data: {target: number; text: string}, aliasDepth?: number) => void;
+	emit?: (event: any, ...args: any[]) => void;
 };
 
 export type ScriptManagerOptions = {
@@ -90,6 +101,7 @@ export class ScriptManager {
 	private readonly eventListeners = new Map<string, RegisteredEventListener>();
 	private readonly busListeners = new Map<string, RegisteredBusListener>();
 	private readonly timers = new Map<string, ActiveTimer>();
+	private readonly dialogs = new Map<string, ScriptDialogDefinition>();
 	private readonly logs: ScriptLogEntry[] = [];
 
 	private initialized = false;
@@ -284,6 +296,7 @@ export class ScriptManager {
 			stoppedCount++;
 		}
 
+		this.closeAllDialogs();
 		this.eventListeners.clear();
 		this.busListeners.clear();
 		this.rateLimiter.resetAll();
@@ -366,6 +379,73 @@ export class ScriptManager {
 		}
 
 		return out;
+	}
+
+	listDialogs(): ScriptDialogDefinition[] {
+		return Array.from(this.dialogs.values()).map((d) => ({...d}));
+	}
+
+	closeDialogByUser(dialogId: string): boolean {
+		const dialog = this.dialogs.get(dialogId);
+
+		if (!dialog) {
+			return false;
+		}
+
+		this.dialogs.delete(dialogId);
+		this.emitToClient("scripts:dialog:close", {dialogId});
+
+		this.dispatchDialogEvent(dialog.scriptId, {
+			type: "DIALOG",
+			timestamp: Date.now(),
+			dialogId,
+			kind: "close",
+			values: {},
+		});
+
+		return true;
+	}
+
+	handleDialogInteraction(interaction: ScriptDialogInteraction): boolean {
+		if (
+			this.disposed ||
+			!interaction ||
+			typeof interaction.dialogId !== "string" ||
+			!this.dialogs.has(interaction.dialogId)
+		) {
+			return false;
+		}
+
+		const dialog = this.dialogs.get(interaction.dialogId)!;
+		const kind =
+			interaction.kind === "submit" ||
+			interaction.kind === "action" ||
+			interaction.kind === "change" ||
+			interaction.kind === "close"
+				? interaction.kind
+				: "action";
+
+		if (kind === "close") {
+			return this.closeDialogByUser(dialog.dialogId);
+		}
+
+		const values = sanitizeDialogValues(interaction.values);
+		const controlId =
+			typeof interaction.controlId === "string"
+				? interaction.controlId.trim().slice(0, 64)
+				: undefined;
+
+		this.dispatchDialogEvent(dialog.scriptId, {
+			type: "DIALOG",
+			timestamp: Date.now(),
+			dialogId: dialog.dialogId,
+			kind,
+			controlId,
+			action: controlId,
+			values,
+		});
+
+		return true;
 	}
 
 	clearTimer(timerId: string): boolean {
@@ -513,6 +593,7 @@ export class ScriptManager {
 			runtime.dispose();
 		}
 
+		this.closeAllDialogs();
 		this.runtimes.clear();
 		this.eventListeners.clear();
 		this.busListeners.clear();
@@ -592,6 +673,18 @@ export class ScriptManager {
 				busEmit: (topic, payload) => {
 					this.emitBusMessage(script.id, topic, payload);
 				},
+				uiOpenDialog: (spec) => {
+					return this.openScriptDialog(script.id, spec);
+				},
+				uiUpdateDialog: (dialogId, patch) => {
+					return this.updateScriptDialog(script.id, dialogId, patch);
+				},
+				uiCloseDialog: (dialogId) => {
+					return this.closeScriptDialog(script.id, dialogId);
+				},
+				uiNotify: (spec) => {
+					return this.sendScriptNotification(script.id, spec);
+				},
 				onRegisterEvent: (listenerId, eventType, filter) => {
 					if (eventType === "RAW") {
 						this.requirePermission(script.id, "events:raw");
@@ -629,6 +722,8 @@ export class ScriptManager {
 	}
 
 	private stopScriptRuntime(scriptId: string) {
+		this.closeDialogsForScript(scriptId);
+
 		for (const timer of Array.from(this.timers.values())) {
 			if (timer.scriptId === scriptId) {
 				this.clearTimerInternal(timer.id);
@@ -1008,6 +1103,169 @@ export class ScriptManager {
 					: `Script auto-disabled after ${consecutiveErrors} consecutive errors`,
 				{consecutiveErrors, isOom: outcome.isOom}
 			);
+		}
+	}
+
+	private emitToClient(event: string, payload: unknown) {
+		if (typeof this.client.emit === "function") {
+			this.client.emit(event, payload);
+		}
+	}
+
+	private openScriptDialog(scriptId: string, rawSpec: unknown): string {
+		const script = this.requirePermission(scriptId, "ui:dialogs");
+
+		if (this.dialogs.size >= MAX_OPEN_DIALOGS_PER_USER) {
+			throw new Error(`Maximum open dialogs per user (${MAX_OPEN_DIALOGS_PER_USER}) reached`);
+		}
+
+		const spec = sanitizeDialogSpec(rawSpec);
+		const now = Date.now();
+		const dialogId = crypto.randomUUID();
+		const definition: ScriptDialogDefinition = {
+			dialogId,
+			scriptId: script.id,
+			scriptName: script.name,
+			title: spec.title,
+			mode: spec.mode ?? "modal",
+			width: spec.width ?? "md",
+			controls: spec.controls,
+			createdAt: now,
+			updatedAt: now,
+		};
+
+		this.dialogs.set(dialogId, definition);
+		this.emitToClient("scripts:dialog:open", definition);
+		this.emitToClient("scripts:dialogs", this.listDialogs());
+
+		return dialogId;
+	}
+
+	private updateScriptDialog(scriptId: string, dialogId: string, rawPatch: unknown): boolean {
+		this.requirePermission(scriptId, "ui:dialogs");
+		const existing = this.dialogs.get(dialogId);
+
+		if (!existing || existing.scriptId !== scriptId) {
+			return false;
+		}
+
+		const updatedSpec = sanitizeDialogPatch(rawPatch, existing);
+		const updated: ScriptDialogDefinition = {
+			...existing,
+			title: updatedSpec.title,
+			mode: updatedSpec.mode ?? existing.mode,
+			width: updatedSpec.width ?? existing.width,
+			controls: updatedSpec.controls,
+			updatedAt: Date.now(),
+		};
+
+		this.dialogs.set(dialogId, updated);
+		this.emitToClient("scripts:dialog:update", updated);
+		this.emitToClient("scripts:dialogs", this.listDialogs());
+
+		return true;
+	}
+
+	private closeScriptDialog(scriptId: string, dialogId: string): boolean {
+		this.requirePermission(scriptId, "ui:dialogs");
+		const existing = this.dialogs.get(dialogId);
+
+		if (!existing || existing.scriptId !== scriptId) {
+			return false;
+		}
+
+		this.dialogs.delete(dialogId);
+		this.emitToClient("scripts:dialog:close", {dialogId});
+		this.emitToClient("scripts:dialogs", this.listDialogs());
+
+		return true;
+	}
+
+	private closeDialogsForScript(scriptId: string) {
+		let closedAny = false;
+
+		for (const dialog of Array.from(this.dialogs.values())) {
+			if (dialog.scriptId === scriptId) {
+				this.dialogs.delete(dialog.dialogId);
+				this.emitToClient("scripts:dialog:close", {dialogId: dialog.dialogId});
+				closedAny = true;
+			}
+		}
+
+		if (closedAny) {
+			this.emitToClient("scripts:dialogs", this.listDialogs());
+		}
+	}
+
+	private closeAllDialogs() {
+		if (this.dialogs.size === 0) {
+			return;
+		}
+
+		for (const dialogId of Array.from(this.dialogs.keys())) {
+			this.dialogs.delete(dialogId);
+			this.emitToClient("scripts:dialog:close", {dialogId});
+		}
+
+		this.emitToClient("scripts:dialogs", []);
+	}
+
+	private sendScriptNotification(scriptId: string, rawSpec: unknown): string {
+		const script = this.requirePermission(scriptId, "ui:dialogs");
+		this.enforceRateLimit(scriptId, "ui:notify");
+
+		const spec = sanitizeNotificationSpec(rawSpec);
+		const payload: ScriptNotificationPayload = {
+			id: crypto.randomUUID(),
+			scriptId: script.id,
+			scriptName: script.name,
+			title: spec.title,
+			body: spec.body,
+			level: spec.level,
+			timeoutMs: spec.timeoutMs,
+			timestamp: Date.now(),
+		};
+
+		this.emitToClient("scripts:notify", payload);
+		return payload.id;
+	}
+
+	private dispatchDialogEvent(scriptId: string, payload: ScriptEventPayload) {
+		const guardResult = this.recursionGuard.run("event", () => {
+			const listeners = Array.from(this.eventListeners.values());
+
+			for (const listener of listeners) {
+				if (listener.eventType !== "DIALOG" || listener.scriptId !== scriptId) {
+					continue;
+				}
+
+				const script = this.storage.getScript(listener.scriptId);
+
+				if (!script || !script.enabled) {
+					continue;
+				}
+
+				if (!matchesEventFilter(listener.filter, payload)) {
+					continue;
+				}
+
+				const runtime = this.runtimes.get(listener.scriptId);
+
+				if (!runtime || runtime.isDisposed()) {
+					continue;
+				}
+
+				const outcome = runtime.invokeEventListener(listener.id, payload);
+				this.handleExecutionOutcome(
+					listener.scriptId,
+					outcome,
+					`dialog:${payload.kind || "event"}`
+				);
+			}
+		});
+
+		if (!guardResult.executed) {
+			this.appendLog("system", "System", "audit", "Recursion depth limit reached for DIALOG");
 		}
 	}
 

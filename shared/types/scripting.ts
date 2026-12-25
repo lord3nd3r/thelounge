@@ -6,6 +6,7 @@ export const ALL_SCRIPT_PERMISSIONS = [
 	"storage",
 	"events:raw",
 	"scripts:ipc",
+	"ui:dialogs",
 ] as const;
 
 export type ScriptPermission = typeof ALL_SCRIPT_PERMISSIONS[number];
@@ -31,6 +32,7 @@ export const ALL_SCRIPT_EVENT_TYPES = [
 	"TIMER",
 	"INPUT",
 	"MENU",
+	"DIALOG",
 ] as const;
 
 export type ScriptEventType = typeof ALL_SCRIPT_EVENT_TYPES[number];
@@ -44,6 +46,7 @@ export type ScriptEventFilter = {
 	regexFlags?: string;
 	action?: string;
 	scope?: string;
+	dialogId?: string;
 };
 
 export type ScriptRecord = {
@@ -111,6 +114,8 @@ export type ScriptVariableEntry = {
 	updatedAt: number;
 };
 
+export type ScriptDialogInteractionKind = "submit" | "action" | "change" | "close";
+
 export type ScriptEventPayload = {
 	type: ScriptEventType;
 	timestamp: number;
@@ -139,6 +144,10 @@ export type ScriptEventPayload = {
 	url?: string;
 	msgid?: string;
 	me?: string;
+	dialogId?: string;
+	kind?: ScriptDialogInteractionKind;
+	controlId?: string;
+	values?: Record<string, string | boolean>;
 };
 
 export type ScriptInvokePayload = {
@@ -153,4 +162,98 @@ export type ScriptInvokePayload = {
 	text?: string;
 	url?: string;
 	msgid?: string;
+};
+
+export type ScriptDialogOption = {
+	label: string;
+	value: string;
+};
+
+export type ScriptDialogTabItem = {
+	id: string;
+	label: string;
+	// eslint-disable-next-line no-use-before-define
+	controls: ScriptDialogControl[];
+};
+
+export type ScriptDialogControl =
+	| {type: "heading"; text: string; level?: 2 | 3 | 4}
+	| {type: "paragraph"; text: string; tone?: "default" | "muted" | "info" | "warn" | "error"}
+	| {type: "divider"}
+	| {
+			type: "text";
+			id: string;
+			label: string;
+			placeholder?: string;
+			value?: string;
+			required?: boolean;
+			inputType?: "text" | "number" | "password";
+	  }
+	| {
+			type: "textarea";
+			id: string;
+			label: string;
+			placeholder?: string;
+			value?: string;
+			rows?: number;
+	  }
+	| {type: "checkbox"; id: string; label: string; checked?: boolean}
+	| {type: "radio"; id: string; label: string; options: ScriptDialogOption[]; value?: string}
+	| {type: "select"; id: string; label: string; options: ScriptDialogOption[]; value?: string}
+	| {
+			type: "button";
+			id: string;
+			label: string;
+			variant?: "default" | "primary" | "danger";
+			submit?: boolean;
+	  }
+	| {type: "tabs"; id: string; tabs: ScriptDialogTabItem[]; activeTab?: string}
+	| {type: "table"; id?: string; columns: string[]; rows: string[][]; caption?: string}
+	| {type: "list"; id?: string; items: string[]; ordered?: boolean}
+	| {type: "progress"; id?: string; label?: string; value: number; max?: number};
+
+export type ScriptDialogSpec = {
+	title: string;
+	mode?: "modal" | "panel";
+	width?: "sm" | "md" | "lg";
+	controls: ScriptDialogControl[];
+};
+
+export type ScriptDialogDefinition = {
+	dialogId: string;
+	scriptId: string;
+	scriptName: string;
+	title: string;
+	mode: "modal" | "panel";
+	width: "sm" | "md" | "lg";
+	controls: ScriptDialogControl[];
+	createdAt: number;
+	updatedAt: number;
+};
+
+export type ScriptDialogInteraction = {
+	dialogId: string;
+	kind: ScriptDialogInteractionKind;
+	controlId?: string;
+	values?: Record<string, string | boolean>;
+};
+
+export type ScriptNotificationLevel = "info" | "success" | "warn" | "error";
+
+export type ScriptNotificationSpec = {
+	title: string;
+	body: string;
+	level?: ScriptNotificationLevel;
+	timeoutMs?: number;
+};
+
+export type ScriptNotificationPayload = {
+	id: string;
+	scriptId: string;
+	scriptName: string;
+	title: string;
+	body: string;
+	level: ScriptNotificationLevel;
+	timeoutMs: number;
+	timestamp: number;
 };

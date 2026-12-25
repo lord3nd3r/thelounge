@@ -77,6 +77,12 @@ export function matchesEventFilter(
 		}
 	}
 
+	if (filter.dialogId) {
+		if (payload.dialogId !== filter.dialogId) {
+			return false;
+		}
+	}
+
 	if (filter.scope) {
 		if (payload.scope?.toLowerCase() !== filter.scope.toLowerCase()) {
 			return false;

@@ -14,6 +14,7 @@ export const PERMISSION_DESCRIPTIONS: Record<ScriptPermission, string> = {
 	storage: "Read and write persistent user-scoped script variables",
 	"events:raw": "Subscribe to raw IRC protocol events",
 	"scripts:ipc": "Emit and listen to messages on the user's inter-script event bus",
+	"ui:dialogs": "Open declarative modal dialogs, custom panels, and toast notifications",
 };
 
 const VALID_PERMISSIONS = new Set<string>(ALL_SCRIPT_PERMISSIONS);

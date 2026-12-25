@@ -335,6 +335,10 @@ export type SandboxHostBridge = {
 	timerClear: (idOrName: string) => boolean;
 	timerList: () => unknown;
 	busEmit: (topic: string, payload: unknown) => void;
+	uiOpenDialog: (spec: unknown) => string;
+	uiUpdateDialog: (dialogId: string, patch: unknown) => boolean;
+	uiCloseDialog: (dialogId: string) => boolean;
+	uiNotify: (spec: unknown) => string;
 	onRegisterEvent: (
 		listenerId: string,
 		eventType: ScriptEventType,
@@ -962,6 +966,38 @@ export class ScriptSandboxInstance {
 			logObj.dispose();
 		}
 
+		// lounge.ui
+		const uiObj = vm.newObject();
+
+		setFn(uiObj, "openDialog", (specH) => {
+			const spec = specH ? sanitizeValue(vm.dump(specH)) : null;
+			const dialogId = this.bridge.uiOpenDialog(spec);
+			return vm.newString(dialogId);
+		});
+
+		setFn(uiObj, "updateDialog", (idH, patchH) => {
+			const dialogId = idH ? String(vm.dump(idH)) : "";
+			const patch = patchH ? sanitizeValue(vm.dump(patchH)) : null;
+			return this.bridge.uiUpdateDialog(dialogId, patch) ? vm.true : vm.false;
+		});
+
+		setFn(uiObj, "closeDialog", (idH) => {
+			const dialogId = idH ? String(vm.dump(idH)) : "";
+			return this.bridge.uiCloseDialog(dialogId) ? vm.true : vm.false;
+		});
+
+		setFn(uiObj, "notify", (specH) => {
+			const spec = specH ? sanitizeValue(vm.dump(specH)) : null;
+			const notifId = this.bridge.uiNotify(spec);
+			return vm.newString(notifId);
+		});
+
+		try {
+			vm.setProp(loungeObj, "ui", uiObj);
+		} finally {
+			uiObj.dispose();
+		}
+
 		// Attach frozen lounge global
 		try {
 			vm.setProp(vm.global, "lounge", loungeObj);
@@ -970,7 +1006,7 @@ export class ScriptSandboxInstance {
 		}
 
 		const freezeRes = vm.evalCode(
-			"(function(){ Object.freeze(lounge.meta); Object.freeze(lounge.irc); Object.freeze(lounge.vars); Object.freeze(lounge.timers); Object.freeze(lounge.bus); Object.freeze(lounge.log); Object.freeze(lounge); })();"
+			"(function(){ Object.freeze(lounge.meta); Object.freeze(lounge.irc); Object.freeze(lounge.vars); Object.freeze(lounge.timers); Object.freeze(lounge.bus); Object.freeze(lounge.log); Object.freeze(lounge.ui); Object.freeze(lounge); })();"
 		);
 
 		if (freezeRes.error) {

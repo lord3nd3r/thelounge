@@ -8,7 +8,10 @@ import {SharedChangelogData} from "./changelog";
 import {SharedConfiguration, LockedSharedConfiguration} from "./config";
 import {SearchResponse, SearchQuery} from "./storage";
 import {
+	ScriptDialogDefinition,
+	ScriptDialogInteraction,
 	ScriptInvokePayload,
+	ScriptNotificationPayload,
 	ScriptLogEntry,
 	ScriptLogLevel,
 	ScriptRecord,
@@ -72,6 +75,11 @@ interface ServerToClientEvents {
 	"scripts:logs": EventHandler<ScriptLogEntry[]>;
 	"scripts:vars": EventHandler<ScriptVariableEntry[]>;
 	"scripts:timers": EventHandler<ScriptTimerSummary[]>;
+	"scripts:dialogs": EventHandler<ScriptDialogDefinition[]>;
+	"scripts:dialog:open": EventHandler<ScriptDialogDefinition>;
+	"scripts:dialog:update": EventHandler<ScriptDialogDefinition>;
+	"scripts:dialog:close": EventHandler<{dialogId: string}>;
+	"scripts:notify": EventHandler<ScriptNotificationPayload>;
 
 	"mute:changed": EventHandler<{target: number; status: boolean}>;
 
@@ -225,6 +233,9 @@ interface ClientToServerEvents {
 	"scripts:timers:list": EventHandler<{scriptId?: string}>;
 	"scripts:timers:clear": EventHandler<{timerId: string}>;
 	"scripts:invoke": EventHandler<ScriptInvokePayload>;
+	"scripts:dialogs:list": NoPayloadEventHandler;
+	"scripts:dialog:interact": EventHandler<ScriptDialogInteraction>;
+	"scripts:dialog:close": EventHandler<{dialogId: string}>;
 }
 
 interface InterServerEvents {}

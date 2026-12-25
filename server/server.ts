@@ -901,6 +901,33 @@ function initializeClient(
 		client.scriptManager.invokeScriptMenuAction(data);
 	});
 
+	socket.on("scripts:dialogs:list", () => {
+		socket.emit("scripts:dialogs", client.scriptManager.listDialogs());
+	});
+
+	socket.on("scripts:dialog:interact", (data) => {
+		if (!_.isPlainObject(data) || typeof data.dialogId !== "string") {
+			return;
+		}
+
+		client.scriptManager.handleDialogInteraction(data);
+	});
+
+	socket.on("scripts:dialog:close", (data) => {
+		if (!_.isPlainObject(data) || typeof data.dialogId !== "string") {
+			return;
+		}
+
+		client.scriptManager.closeDialogByUser(data.dialogId);
+	});
+
+	// Sync any currently open server-side script dialogs when a browser attaches
+	const activeDialogs = client.scriptManager.listDialogs();
+
+	if (activeDialogs.length > 0) {
+		socket.emit("scripts:dialogs", activeDialogs);
+	}
+
 	if (!Config.values.public) {
 		socket.on("setting:set", (newSetting) => {
 			if (!_.isPlainObject(newSetting)) {
