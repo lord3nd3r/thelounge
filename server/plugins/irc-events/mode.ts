@@ -4,8 +4,111 @@ import {IrcEventHandler} from "../../client";
 import Msg from "../../models/msg";
 import {MessageType} from "../../../shared/types/msg";
 
+export function hasOperMode(rawModes: unknown): boolean {
+	if (typeof rawModes !== "string" || !rawModes) {
+		return false;
+	}
+
+	let adding = true;
+	let isOper = false;
+
+	for (const ch of rawModes) {
+		if (ch === "+") {
+			adding = true;
+		} else if (ch === "-") {
+			adding = false;
+		} else if (ch === "o") {
+			isOper = adding;
+		}
+	}
+
+	return isOper;
+}
+
+export function parseUserModeOperDelta(modes: Array<{mode?: string}> | undefined): boolean | null {
+	if (!Array.isArray(modes)) {
+		return null;
+	}
+
+	let result: boolean | null = null;
+
+	for (const entry of modes) {
+		const text = entry?.mode;
+
+		if (typeof text !== "string" || text.length < 2) {
+			continue;
+		}
+
+		if (text[1] === "o") {
+			if (text[0] === "+") {
+				result = true;
+			} else if (text[0] === "-") {
+				result = false;
+			}
+		}
+	}
+
+	return result;
+}
+
+function extractRawCommand(line: string): string | null {
+	let rest = line.trim();
+
+	if (!rest) {
+		return null;
+	}
+
+	if (rest.startsWith("@")) {
+		const sp = rest.indexOf(" ");
+
+		if (sp === -1) {
+			return null;
+		}
+
+		rest = rest.slice(sp + 1).trimStart();
+	}
+
+	if (rest.startsWith(":")) {
+		const sp = rest.indexOf(" ");
+
+		if (sp === -1) {
+			return null;
+		}
+
+		rest = rest.slice(sp + 1).trimStart();
+	}
+
+	const sp = rest.indexOf(" ");
+	return sp === -1 ? rest : rest.slice(0, sp);
+}
+
 export default <IrcEventHandler>function (irc, network) {
 	const client = this;
+
+	function updateOperStatus(next: boolean) {
+		const normalized = Boolean(next);
+
+		if (Boolean(network.isOper) === normalized) {
+			return;
+		}
+
+		network.isOper = normalized;
+		client.emit("network:oper", {
+			network: network.uuid,
+			isOper: normalized,
+		});
+	}
+
+	// Numeric 381 (RPL_YOUREOPER / RPL_NOWOPER) is emitted when /OPER succeeds.
+	irc.on("raw", function (event: {line?: string; from_server?: boolean}) {
+		if (!event || !event.from_server || typeof event.line !== "string") {
+			return;
+		}
+
+		if (extractRawCommand(event.line) === "381") {
+			updateOperStatus(true);
+		}
+	});
 
 	// The following saves the channel key based on channel mode instead of
 	// extracting it from `/join #channel key`. This lets us not have to
@@ -41,6 +144,8 @@ export default <IrcEventHandler>function (irc, network) {
 	});
 
 	irc.on("user info", function (data) {
+		updateOperStatus(hasOperMode(data.raw_modes));
+
 		const serverChan = network.getLobby();
 
 		const msg = new Msg({
@@ -57,6 +162,12 @@ export default <IrcEventHandler>function (irc, network) {
 
 		if (data.target === irc.user.nick) {
 			targetChan = network.getLobby();
+
+			const operDelta = parseUserModeOperDelta(data.modes);
+
+			if (operDelta !== null) {
+				updateOperStatus(operDelta);
+			}
 		} else {
 			targetChan = network.getChannel(data.target);
 

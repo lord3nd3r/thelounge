@@ -38,6 +38,7 @@ socket.on("network:status", function (data) {
 	network.status.secure = data.secure;
 
 	if (!data.connected) {
+		network.isOper = false;
 		network.channels.forEach((channel) => {
 			channel.users = []; // TODO: untangle this
 			channel.state = ChanState.PARTED;
@@ -62,6 +63,14 @@ socket.on("network:info", function (data) {
 
 	for (const key in data) {
 		network[key] = data[key];
+	}
+});
+
+socket.on("network:oper", function (data) {
+	const network = store.getters.findNetwork(data.network);
+
+	if (network) {
+		network.isOper = Boolean(data.isOper);
 	}
 });
 

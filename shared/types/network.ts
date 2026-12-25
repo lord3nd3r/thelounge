@@ -34,5 +34,6 @@ export type SharedNetwork = {
 	nick: string;
 	serverOptions: SharedServerOptions;
 	status: SharedNetworkStatus;
+	isOper?: boolean;
 	channels: SharedNetworkChan[];
 };

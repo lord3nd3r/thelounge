@@ -53,6 +53,35 @@
 			</template>
 		</SettingCard>
 
+		<!-- WHOIS & IRC Operator -->
+		<SettingCard title="WHOIS &amp; IRC Operator">
+			<SettingToggle
+				name="whoisInActiveWindow"
+				label="Show WHOIS replies in the active window"
+				description="Display WHOIS and WHOWAS output in the current window instead of opening a new query"
+				:checked="store.state.settings.whoisInActiveWindow"
+			/>
+			<div class="setting-field-group">
+				<label for="operMenuMode" class="setting-row-label">
+					Oper right-click menu
+					<div class="setting-row-description">
+						Show built-in IRCop and OperServ right-click menus automatically when
+						opered, always (useful behind bouncers), or never
+					</div>
+				</label>
+				<select
+					id="operMenuMode"
+					:value="store.state.settings.operMenuMode"
+					name="operMenuMode"
+					class="input"
+				>
+					<option value="auto">Automatic (when opered)</option>
+					<option value="always">Always show</option>
+					<option value="never">Never show</option>
+				</select>
+			</div>
+		</SettingCard>
+
 		<!-- Typing indicators -->
 		<SettingCard title="Typing indicators">
 			<div class="setting-card-intro">

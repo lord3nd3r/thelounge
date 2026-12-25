@@ -88,6 +88,7 @@ interface ServerToClientEvents {
 	network: EventHandler<{network: SharedNetwork}>;
 	"network:options": EventHandler<{network: string; serverOptions: SharedServerOptions}>;
 	"network:status": EventHandler<{network: string; connected: boolean; secure: boolean}>;
+	"network:oper": EventHandler<{network: string; isOper: boolean}>;
 	"network:info": EventHandler<{uuid: string}>;
 	"network:name": EventHandler<{uuid: string; name: string}>;
 

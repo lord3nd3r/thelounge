@@ -12,6 +12,7 @@
 		<ImageViewer ref="imageViewer" />
 		<ContextMenu ref="contextMenu" />
 		<ConfirmDialog ref="confirmDialog" />
+		<OperActionModal />
 		<ScriptDialogOverlay />
 		<ScriptNotifications />
 		<div id="upload-overlay"></div>
@@ -30,6 +31,7 @@ import Sidebar from "./Sidebar.vue";
 import ImageViewer from "./ImageViewer.vue";
 import ContextMenu from "./ContextMenu.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
+import OperActionModal from "./OperActionModal.vue";
 import Mentions from "./Mentions.vue";
 import ScriptDialogOverlay from "./Scripts/ScriptDialogOverlay.vue";
 import ScriptNotifications from "./Scripts/ScriptNotifications.vue";
@@ -57,6 +59,7 @@ export default defineComponent({
 		ImageViewer,
 		ContextMenu,
 		ConfirmDialog,
+		OperActionModal,
 		Mentions,
 		ScriptDialogOverlay,
 		ScriptNotifications,

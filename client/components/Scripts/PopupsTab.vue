@@ -17,6 +17,9 @@
 				</p>
 			</div>
 			<div class="scripts-action-row">
+				<button type="button" class="btn" @click="loadOperPreset">
+					Load Oper / OperServ Preset
+				</button>
 				<button type="button" class="btn" @click="rawMode = !rawMode">
 					{{ rawMode ? "Visual Editor" : "Raw JSON" }}
 				</button>
@@ -117,6 +120,10 @@
 					<label class="scripts-checkbox-row">
 						<input v-model="draft.requireOp" type="checkbox" />
 						<span>Require Op</span>
+					</label>
+					<label class="scripts-checkbox-row">
+						<input v-model="draft.isOper" type="checkbox" />
+						<span>Oper only</span>
 					</label>
 					<button type="button" class="btn" @click="addRow">+ Add Entry</button>
 				</div>
@@ -225,6 +232,7 @@ export default defineComponent({
 			whenChannel: "",
 			notSelf: false,
 			requireOp: false,
+			isOper: false,
 		});
 
 		watch(
@@ -253,6 +261,10 @@ export default defineComponent({
 
 			if (draft.requireOp) {
 				when.requireOp = true;
+			}
+
+			if (draft.isOper) {
+				when.isOper = true;
 			}
 
 			const hasWhen = Object.keys(when).length > 0;
@@ -300,6 +312,61 @@ export default defineComponent({
 			draft.scriptId = "";
 		};
 
+		const loadOperPreset = () => {
+			const preset: CustomContextMenuEntry[] = [
+				{
+					scope: "user",
+					label: "OperServ INFO (preset)",
+					command: "/msg OperServ INFO {{nick}}",
+					when: {isOper: true},
+				},
+				{
+					scope: "user",
+					label: "OperServ SESSION VIEW (preset)",
+					command: "/msg OperServ SESSION VIEW {{nick}}",
+					when: {isOper: true},
+				},
+				{
+					scope: "user",
+					label: "Oper WHOIS (preset)",
+					command: "/whois {{nick}} {{nick}}",
+					when: {isOper: true},
+				},
+				{
+					scope: "channel",
+					label: "OperServ AKILL LIST (preset)",
+					command: "/msg OperServ AKILL LIST",
+					when: {isOper: true},
+				},
+				{
+					scope: "network",
+					label: "OperServ STATS (preset)",
+					command: "/msg OperServ STATS",
+					when: {isOper: true},
+				},
+			];
+
+			let added = 0;
+
+			for (const item of preset) {
+				const exists = entries.value.some(
+					(e) => e.scope === item.scope && e.label === item.label
+				);
+
+				if (!exists) {
+					entries.value.push(item);
+					added++;
+				}
+			}
+
+			rawJson.value = JSON.stringify(entries.value, null, 2);
+			errorMsg.value = "";
+			feedback.value =
+				added > 0
+					? `Added ${added} Oper / OperServ preset entries. Click Save Popups to apply.`
+					: "Oper / OperServ preset entries are already loaded.";
+		};
+
 		const removeRow = (index: number) => {
 			entries.value.splice(index, 1);
 		};
@@ -325,6 +392,10 @@ export default defineComponent({
 
 			if (entry.when.requireOp) {
 				parts.push("requireOp");
+			}
+
+			if (entry.when.isOper || entry.when.requireOper) {
+				parts.push("isOper");
 			}
 
 			return parts.length > 0 ? parts.join(", ") : "Always";
@@ -371,6 +442,7 @@ export default defineComponent({
 			draft,
 			feedback,
 			errorMsg,
+			loadOperPreset,
 			addRow,
 			removeRow,
 			formatWhen,

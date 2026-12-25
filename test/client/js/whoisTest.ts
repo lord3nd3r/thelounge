@@ -4,7 +4,7 @@ import {expect, it} from "vitest";
 import Whois from "../../../client/components/MessageTypes/whois.vue";
 import type {ClientNetwork} from "../../../client/js/types";
 
-function renderWhois(fields: Record<string, string>) {
+function renderWhois(fields: Record<string, any>) {
 	return shallowMount(Whois, {
 		props: {
 			network: {} as ClientNetwork,
@@ -32,4 +32,17 @@ it("omits the IP row when WHOIS supplies only an actual host mask", () => {
 	expect(wrapper.text()).toContain("Actual host mask:");
 	expect(wrapper.text()).not.toContain("IP address:");
 	expect(wrapper.find(".whois a").exists()).toBe(false);
+});
+
+it("renders multiple IP addresses from actual_ips with URI-encoded links", () => {
+	const wrapper = renderWhois({
+		actual_ip: "203.0.113.5",
+		actual_ips: ["203.0.113.5", "2001:db8::cafe"],
+	});
+	const links = wrapper.findAll(".whois a");
+	expect(links).toHaveLength(2);
+	expect(links[0].text()).toBe("203.0.113.5");
+	expect(links[0].attributes("href")).toBe("https://ipinfo.io/203.0.113.5");
+	expect(links[1].text()).toBe("2001:db8::cafe");
+	expect(links[1].attributes("href")).toBe("https://ipinfo.io/2001%3Adb8%3A%3Acafe");
 });

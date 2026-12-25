@@ -176,6 +176,14 @@ const defaultConfig = {
 		default: "[]",
 		sync: "always",
 	},
+	operMenuMode: {
+		default: "auto",
+		sync: "always",
+	},
+	whoisInActiveWindow: {
+		default: true,
+		sync: "always",
+	},
 };
 
 export const config = normalizeConfig(defaultConfig);

@@ -131,6 +131,14 @@ export default <IrcEventHandler>function (irc, network) {
 	});
 
 	irc.on("close", function () {
+		if (network.isOper) {
+			network.isOper = false;
+			client.emit("network:oper", {
+				network: network.uuid,
+				isOper: false,
+			});
+		}
+
 		network.getLobby().pushMessage(
 			client,
 			new Msg({
@@ -167,6 +175,15 @@ export default <IrcEventHandler>function (irc, network) {
 		monitorSyncPending = false;
 		network.monitorList = [];
 		network.toBeMonitored = [];
+
+		if (network.isOper) {
+			network.isOper = false;
+			client.emit("network:oper", {
+				network: network.uuid,
+				isOper: false,
+			});
+		}
+
 		// Re-read from RPL_ISUPPORT on the next connection, so nothing is sent
 		// before we know this server supports MONITOR
 		network.serverOptions.MONITOR = null;

@@ -5,6 +5,7 @@ import {switchToChannel} from "../router";
 import {TypedStore} from "../store";
 import useCloseChannel from "../hooks/use-close-channel";
 import {ChanType} from "../../../shared/types/chan";
+import {formatOperAkillDuration, OperPromptRequest} from "./operActions";
 
 export const ALL_CONTEXT_MENU_SCOPES = [
 	"user",
@@ -29,6 +30,7 @@ export type CustomContextMenuWhen = {
 	requireHalfOp?: boolean;
 	requireVoice?: boolean;
 	requireOper?: boolean;
+	isOper?: boolean;
 	hasUrl?: boolean;
 	hasText?: boolean;
 };
@@ -181,6 +183,10 @@ export function matchesMenuWhen(
 	}
 
 	if (when.requireOper && !ctx.isOper) {
+		return false;
+	}
+
+	if (typeof when.isOper === "boolean" && ctx.isOper !== when.isOper) {
 		return false;
 	}
 
@@ -437,6 +443,489 @@ function copyTextToClipboard(text: string) {
 	}
 }
 
+const DEFAULT_OPER_REASON = "Requested by IRC Operator";
+const XLINE_DURATION_PRESETS = ["1h", "1d", "7d", "30d", "0"];
+const AKILL_DURATION_PRESETS = ["1d", "7d", "30d", "90d", "0"];
+
+export function shouldShowOperMenu(store: TypedStore, network: ClientNetwork | undefined): boolean {
+	const mode = store.state.settings.operMenuMode ?? "auto";
+
+	if (mode === "never") {
+		return false;
+	}
+
+	if (mode === "always") {
+		return true;
+	}
+
+	return Boolean(network?.isOper);
+}
+
+function emitImmediateCommand(channelId: number, text: string) {
+	socket.emit("input", {
+		target: channelId,
+		text,
+	});
+}
+
+function openOperPrompt(req: OperPromptRequest) {
+	eventbus.emit("oper:prompt", req);
+}
+
+function buildUserOperSubmenu(
+	channel: ClientChan,
+	user: Pick<ClientUser, "nick" | "modes">
+): ContextMenuSubmenuItem {
+	const nick = user.nick;
+	const defaultChan = channel.type === ChanType.CHANNEL ? channel.name : "";
+
+	const makeXLineItem = (
+		label: string,
+		cmd: string,
+		defaultDuration: string
+	): ContextMenuItem => ({
+		label: `${label}…`,
+		type: "item",
+		class: "action-oper-xline",
+		action() {
+			openOperPrompt({
+				title: `${label} ${nick}`,
+				targetLabel: `Target: ${nick}`,
+				channelId: channel.id,
+				confirmLabel: `Send ${label}`,
+				fields: [
+					{
+						name: "duration",
+						label: "Duration",
+						defaultValue: defaultDuration,
+						placeholder: "e.g. 1d, 7d, 0",
+						required: true,
+						presets: XLINE_DURATION_PRESETS,
+					},
+					{
+						name: "reason",
+						label: "Reason",
+						defaultValue: DEFAULT_OPER_REASON,
+						placeholder: DEFAULT_OPER_REASON,
+					},
+				],
+				buildCommand: (v) =>
+					`/${cmd} ${nick} ${v.duration || defaultDuration} :${
+						v.reason || DEFAULT_OPER_REASON
+					}`,
+			});
+		},
+	});
+
+	return {
+		label: "Oper",
+		type: "submenu",
+		class: "oper-submenu",
+		items: [
+			{
+				label: "Oper WHOIS",
+				type: "item",
+				class: "action-whois",
+				action: () => emitImmediateCommand(channel.id, `/whois ${nick} ${nick}`),
+			},
+			{
+				label: "WHOWAS",
+				type: "item",
+				class: "action-whois",
+				action: () => emitImmediateCommand(channel.id, `/whowas ${nick}`),
+			},
+			{
+				label: "OperServ INFO",
+				type: "item",
+				class: "action-operserv",
+				action: () => emitImmediateCommand(channel.id, `/msg OperServ INFO ${nick}`),
+			},
+			{
+				label: "OperServ SESSION VIEW",
+				type: "item",
+				class: "action-operserv",
+				action: () =>
+					emitImmediateCommand(channel.id, `/msg OperServ SESSION VIEW ${nick}`),
+			},
+			{type: "divider"},
+			{
+				label: "Kill…",
+				type: "item",
+				class: "action-oper-kill",
+				action() {
+					openOperPrompt({
+						title: `Kill ${nick}`,
+						targetLabel: `Target: ${nick}`,
+						channelId: channel.id,
+						confirmLabel: "Send KILL",
+						fields: [
+							{
+								name: "reason",
+								label: "Reason",
+								defaultValue: DEFAULT_OPER_REASON,
+								placeholder: DEFAULT_OPER_REASON,
+							},
+						],
+						buildCommand: (v) => `/kill ${nick} ${v.reason || DEFAULT_OPER_REASON}`,
+					});
+				},
+			},
+			{
+				label: "X-Lines",
+				type: "submenu",
+				class: "oper-submenu",
+				items: [
+					makeXLineItem("K-Line", "kline", "1d"),
+					makeXLineItem("G-Line", "gline", "1d"),
+					makeXLineItem("Z-Line", "zline", "1d"),
+					makeXLineItem("Shun", "shun", "1h"),
+				],
+			},
+			{
+				label: "Force",
+				type: "submenu",
+				class: "oper-submenu",
+				items: [
+					{
+						label: "SAJOIN…",
+						type: "item",
+						class: "action-oper-force",
+						action() {
+							openOperPrompt({
+								title: `SAJOIN ${nick}`,
+								targetLabel: `Force ${nick} to join a channel`,
+								channelId: channel.id,
+								confirmLabel: "Send SAJOIN",
+								fields: [
+									{
+										name: "channel",
+										label: "Channel",
+										defaultValue: defaultChan,
+										placeholder: "#channel",
+										required: true,
+									},
+								],
+								buildCommand: (v) => `/sajoin ${nick} ${v.channel}`,
+							});
+						},
+					},
+					{
+						label: "SAPART…",
+						type: "item",
+						class: "action-oper-force",
+						action() {
+							openOperPrompt({
+								title: `SAPART ${nick}`,
+								targetLabel: `Force ${nick} to part a channel`,
+								channelId: channel.id,
+								confirmLabel: "Send SAPART",
+								fields: [
+									{
+										name: "channel",
+										label: "Channel",
+										defaultValue: defaultChan,
+										placeholder: "#channel",
+										required: true,
+									},
+									{
+										name: "reason",
+										label: "Reason (optional)",
+										defaultValue: "",
+										placeholder: "Optional reason",
+									},
+								],
+								buildCommand: (v) =>
+									v.reason
+										? `/sapart ${nick} ${v.channel} ${v.reason}`
+										: `/sapart ${nick} ${v.channel}`,
+							});
+						},
+					},
+					{
+						label: "SANICK…",
+						type: "item",
+						class: "action-oper-force",
+						action() {
+							openOperPrompt({
+								title: `SANICK ${nick}`,
+								targetLabel: `Force ${nick} to change nickname`,
+								channelId: channel.id,
+								confirmLabel: "Send SANICK",
+								fields: [
+									{
+										name: "newNick",
+										label: "New nickname",
+										placeholder: "NewNick",
+										required: true,
+									},
+								],
+								buildCommand: (v) => `/sanick ${nick} ${v.newNick}`,
+							});
+						},
+					},
+				],
+			},
+			{
+				label: "OperServ",
+				type: "submenu",
+				class: "oper-submenu",
+				items: [
+					{
+						label: "AKILL Add…",
+						type: "item",
+						class: "action-operserv",
+						action() {
+							openOperPrompt({
+								title: `OperServ AKILL ADD ${nick}`,
+								targetLabel: `Add network-wide AKILL for ${nick}`,
+								channelId: channel.id,
+								confirmLabel: "Add AKILL",
+								fields: [
+									{
+										name: "duration",
+										label: "Duration",
+										defaultValue: "7d",
+										placeholder: "e.g. 7d, 30d, 0",
+										required: true,
+										presets: AKILL_DURATION_PRESETS,
+									},
+									{
+										name: "reason",
+										label: "Reason",
+										defaultValue: DEFAULT_OPER_REASON,
+										placeholder: DEFAULT_OPER_REASON,
+									},
+								],
+								buildCommand: (v) =>
+									`/msg OperServ AKILL ADD ${formatOperAkillDuration(
+										v.duration || "7d"
+									)} ${nick} ${v.reason || DEFAULT_OPER_REASON}`,
+							});
+						},
+					},
+					{
+						label: "AKILL List",
+						type: "item",
+						class: "action-operserv",
+						action: () => emitImmediateCommand(channel.id, "/msg OperServ AKILL LIST"),
+					},
+					{
+						label: "OperServ KILL…",
+						type: "item",
+						class: "action-operserv",
+						action() {
+							openOperPrompt({
+								title: `OperServ KILL ${nick}`,
+								targetLabel: `Disconnect ${nick} via OperServ`,
+								channelId: channel.id,
+								confirmLabel: "Send OperServ KILL",
+								fields: [
+									{
+										name: "reason",
+										label: "Reason",
+										defaultValue: DEFAULT_OPER_REASON,
+										placeholder: DEFAULT_OPER_REASON,
+									},
+								],
+								buildCommand: (v) =>
+									`/msg OperServ KILL ${nick} ${v.reason || DEFAULT_OPER_REASON}`,
+							});
+						},
+					},
+					{
+						label: "SVSNICK…",
+						type: "item",
+						class: "action-operserv",
+						action() {
+							openOperPrompt({
+								title: `OperServ SVSNICK ${nick}`,
+								targetLabel: `Force nickname change for ${nick} via OperServ`,
+								channelId: channel.id,
+								confirmLabel: "Send SVSNICK",
+								fields: [
+									{
+										name: "newNick",
+										label: "New nickname",
+										placeholder: "NewNick",
+										required: true,
+									},
+								],
+								buildCommand: (v) => `/msg OperServ SVSNICK ${nick} ${v.newNick}`,
+							});
+						},
+					},
+				],
+			},
+		],
+	};
+}
+
+function buildChannelOperSubmenu(channel: ClientChan): ContextMenuSubmenuItem {
+	const chanName = channel.name;
+	return {
+		label: "Oper",
+		type: "submenu",
+		class: "oper-submenu",
+		items: [
+			{
+				label: "OperServ MODE…",
+				type: "item",
+				class: "action-operserv",
+				action() {
+					openOperPrompt({
+						title: `OperServ MODE ${chanName}`,
+						targetLabel: `Change channel modes on ${chanName}`,
+						channelId: channel.id,
+						confirmLabel: "Send MODE",
+						fields: [
+							{
+								name: "modes",
+								label: "Modes",
+								placeholder: "+m",
+								required: true,
+							},
+						],
+						buildCommand: (v) => `/msg OperServ MODE ${chanName} ${v.modes}`,
+					});
+				},
+			},
+			{
+				label: "OperServ KICK…",
+				type: "item",
+				class: "action-operserv",
+				action() {
+					openOperPrompt({
+						title: `OperServ KICK in ${chanName}`,
+						targetLabel: `Kick a user from ${chanName} via OperServ`,
+						channelId: channel.id,
+						confirmLabel: "Send KICK",
+						fields: [
+							{
+								name: "target",
+								label: "Nickname",
+								placeholder: "nick",
+								required: true,
+							},
+							{
+								name: "reason",
+								label: "Reason (optional)",
+								defaultValue: DEFAULT_OPER_REASON,
+								placeholder: DEFAULT_OPER_REASON,
+							},
+						],
+						buildCommand: (v) =>
+							v.reason
+								? `/msg OperServ KICK ${chanName} ${v.target} ${v.reason}`
+								: `/msg OperServ KICK ${chanName} ${v.target}`,
+					});
+				},
+			},
+			{
+				label: "OperServ CLEAR…",
+				type: "item",
+				class: "action-operserv",
+				action() {
+					openOperPrompt({
+						title: `OperServ CLEAR ${chanName}`,
+						targetLabel: `Clear channel state on ${chanName}`,
+						channelId: channel.id,
+						confirmLabel: "Send CLEAR",
+						fields: [
+							{
+								name: "what",
+								label: "Clear target",
+								defaultValue: "USERS",
+								options: ["USERS", "BANS", "OPS", "VOICES", "MODES"],
+								required: true,
+							},
+						],
+						buildCommand: (v) => `/msg OperServ CLEAR ${chanName} ${v.what || "USERS"}`,
+					});
+				},
+			},
+			{type: "divider"},
+			{
+				label: "AKILL List",
+				type: "item",
+				class: "action-operserv",
+				action: () => emitImmediateCommand(channel.id, "/msg OperServ AKILL LIST"),
+			},
+			{
+				label: "OperServ GLOBAL…",
+				type: "item",
+				class: "action-operserv",
+				action() {
+					openOperPrompt({
+						title: "OperServ GLOBAL",
+						targetLabel: "Send a network-wide global notice",
+						channelId: channel.id,
+						confirmLabel: "Send GLOBAL",
+						fields: [
+							{
+								name: "message",
+								label: "Global message",
+								placeholder: "Maintenance notice...",
+								required: true,
+							},
+						],
+						buildCommand: (v) => `/msg OperServ GLOBAL ${v.message}`,
+					});
+				},
+			},
+		],
+	};
+}
+
+function buildNetworkOperSubmenu(channel: ClientChan): ContextMenuSubmenuItem {
+	return {
+		label: "Oper",
+		type: "submenu",
+		class: "oper-submenu",
+		items: [
+			{
+				label: "OperServ GLOBAL…",
+				type: "item",
+				class: "action-operserv",
+				action() {
+					openOperPrompt({
+						title: "OperServ GLOBAL",
+						targetLabel: "Send a network-wide global notice",
+						channelId: channel.id,
+						confirmLabel: "Send GLOBAL",
+						fields: [
+							{
+								name: "message",
+								label: "Global message",
+								placeholder: "Maintenance notice...",
+								required: true,
+							},
+						],
+						buildCommand: (v) => `/msg OperServ GLOBAL ${v.message}`,
+					});
+				},
+			},
+			{
+				label: "AKILL List",
+				type: "item",
+				class: "action-operserv",
+				action: () => emitImmediateCommand(channel.id, "/msg OperServ AKILL LIST"),
+			},
+			{
+				label: "OperServ STATS",
+				type: "item",
+				class: "action-operserv",
+				action: () => emitImmediateCommand(channel.id, "/msg OperServ STATS"),
+			},
+			{
+				label: "OperServ SESSION LIST",
+				type: "item",
+				class: "action-operserv",
+				action: () => emitImmediateCommand(channel.id, "/msg OperServ SESSION LIST 2"),
+			},
+		],
+	};
+}
+
 export function generateChannelContextMenu(
 	store: TypedStore,
 	channel: ClientChan,
@@ -640,6 +1129,14 @@ export function generateChannelContextMenu(
 		},
 	});
 
+	const operVisible = shouldShowOperMenu(store, network);
+
+	if (operVisible && channel.type === ChanType.CHANNEL) {
+		items.push({type: "divider"}, buildChannelOperSubmenu(channel));
+	} else if (operVisible && channel.type === ChanType.LOBBY) {
+		items.push({type: "divider"}, buildNetworkOperSubmenu(channel));
+	}
+
 	const scopes: CustomContextMenuScope[] =
 		channel.type === ChanType.LOBBY
 			? ["network", "channel"]
@@ -662,6 +1159,7 @@ export function generateChannelContextMenu(
 		{
 			networkUuid: network.uuid,
 			currentUserModes: getCurrentChannelUserModes(channel, network),
+			isOper: operVisible,
 		}
 	);
 	return items;
@@ -727,7 +1225,7 @@ export function generateUserContextMenu(
 	const whois = () => {
 		const chan = network.channels.find((c) => c.name === user.nick);
 
-		if (chan) {
+		if (chan && store.state.settings.whoisInActiveWindow === false) {
 			switchToChannel(chan);
 		}
 
@@ -862,6 +1360,12 @@ export function generateUserContextMenu(
 		}
 	}
 
+	const operVisible = shouldShowOperMenu(store, network);
+
+	if (operVisible) {
+		items.push({type: "divider"}, buildUserOperSubmenu(channel, user));
+	}
+
 	const scopes: CustomContextMenuScope[] = options.fromNicklist ? ["nicklist", "user"] : ["user"];
 
 	appendCustomItems(
@@ -879,6 +1383,7 @@ export function generateUserContextMenu(
 		{
 			networkUuid: network.uuid,
 			currentUserModes: currentChannelUser.modes || [],
+			isOper: operVisible,
 		}
 	);
 
@@ -948,6 +1453,7 @@ export function generateMessageContextMenu(
 		{
 			networkUuid: network.uuid,
 			currentUserModes: getCurrentChannelUserModes(channel, network),
+			isOper: shouldShowOperMenu(store, network),
 		}
 	);
 
@@ -998,6 +1504,7 @@ export function generateUrlContextMenu(
 		{
 			networkUuid: network.uuid,
 			currentUserModes: getCurrentChannelUserModes(channel, network),
+			isOper: shouldShowOperMenu(store, network),
 		}
 	);
 
@@ -1064,6 +1571,7 @@ export function generateChatContextMenu(
 		{
 			networkUuid: network.uuid,
 			currentUserModes: getCurrentChannelUserModes(channel, network),
+			isOper: shouldShowOperMenu(store, network),
 		}
 	);
 

@@ -35,15 +35,18 @@
 				</dd>
 			</template>
 
-			<template v-if="message.whois.actual_ip">
-				<dt>IP address:</dt>
+			<template v-if="whoisIps.length > 0">
+				<dt>{{ whoisIps.length > 1 ? "IP addresses:" : "IP address:" }}</dt>
 				<dd>
-					<a
-						:href="'https://ipinfo.io/' + message.whois.actual_ip"
-						target="_blank"
-						rel="noopener"
-						>{{ message.whois.actual_ip }}</a
-					>
+					<template v-for="(ip, idx) in whoisIps" :key="ip">
+						<span v-if="idx > 0">, </span>
+						<a
+							:href="'https://ipinfo.io/' + encodeURIComponent(ip)"
+							target="_blank"
+							rel="noopener"
+							>{{ ip }}</a
+						>
+					</template>
 				</dd>
 			</template>
 
@@ -127,7 +130,7 @@
 </template>
 
 <script lang="ts">
-import {defineComponent, PropType} from "vue";
+import {computed, defineComponent, PropType} from "vue";
 import localetime from "../../js/helpers/localetime";
 import {ClientNetwork, ClientMessage} from "../../js/types";
 import ParsedMessage from "../ParsedMessage.vue";
@@ -149,8 +152,27 @@ export default defineComponent({
 			required: true,
 		},
 	},
-	setup() {
+	setup(props) {
+		const whoisIps = computed<string[]>(() => {
+			const w = props.message.whois as
+				| {actual_ips?: unknown; actual_ip?: unknown}
+				| undefined;
+
+			if (Array.isArray(w?.actual_ips) && w.actual_ips.length > 0) {
+				return w.actual_ips.filter(
+					(ip: unknown): ip is string => typeof ip === "string" && ip.length > 0
+				);
+			}
+
+			if (typeof w?.actual_ip === "string" && w.actual_ip.length > 0) {
+				return [w.actual_ip];
+			}
+
+			return [];
+		});
+
 		return {
+			whoisIps,
 			localetime: (date: Date) => localetime(date),
 		};
 	},

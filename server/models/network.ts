@@ -123,6 +123,7 @@ class Network {
 	keepNick!: string | null;
 
 	status!: NetworkStatus;
+	isOper!: boolean;
 
 	serverOptions!: {
 		CHANTYPES: string[];
@@ -182,6 +183,7 @@ class Network {
 			keepNick: null,
 			monitorList: [],
 			toBeMonitored: [],
+			isOper: false,
 		});
 
 		if (!this.uuid) {
@@ -526,6 +528,7 @@ class Network {
 			nick: this.nick,
 			serverOptions: this.serverOptions,
 			status: this.getNetworkStatus(),
+			isOper: Boolean(this.isOper),
 			channels: this.channels.map((channel) =>
 				channel.getFilteredClone(lastActiveChannel, lastMessage)
 			),
